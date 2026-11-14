@@ -12,6 +12,8 @@
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1125.0",
     "@aws-sdk/s3-request-presigner": "^3.1125.0",
+    "@neon/config": "^1.10.0",
+    "@neon/env": "^1.6.8",
     "@supabase/supabase-js": "^2.108.1",
     "browser-image-compression": "^2.0.2",
     "date-fns": "^4.4.0",
