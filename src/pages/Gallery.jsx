@@ -1,72 +1,71 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowLeft, Image as ImageIcon, AlertCircle, RefreshCw } from 'lucide-react'
+import { ArrowLeft, Image as ImageIcon } from 'lucide-react'
 import { motion } from 'framer-motion'
-import { supabase } from '../lib/supabase'
+import galleryPhotosData from '../data/galleryPhotos.json'
 import { GALLERY_CATEGORIES, BUSINESS } from '../lib/constants'
 import { cn } from '../lib/utils'
-import Spinner from '../components/ui/Spinner'
 import EmptyState from '../components/ui/EmptyState'
-import Button from '../components/ui/Button'
 import Logo from '../components/ui/Logo'
 import Lightbox from '../components/gallery/Lightbox'
 
-// Supabase's client has no default fetch timeout — if the database itself
-// is unreachable (e.g. connection pool exhausted) rather than returning a
-// clean error, the request just hangs, and `loading` would never flip to
-// false. This caps how long we wait before treating it as a failure.
-const REQUEST_TIMEOUT_MS = 12000
+const FALLBACK_SRC = '/gallery-placeholder.svg'
+
+// Static, local, build-time data — no database, no network call, no
+// loading state needed. Regenerate src/data/galleryPhotos.json (and
+// public/gallery-photos/*.webp) with
+// scripts/download-and-compress-gallery-photos.mjs if the source photos
+// ever change; see that script for where they currently come from.
+const PHOTOS = galleryPhotosData.map((photo, index) => ({ ...photo, id: photo.src, url: photo.src, index }))
+
+function GalleryPhoto({ photo, onClick }) {
+  const [errored, setErrored] = useState(false)
+
+  return (
+    <motion.button
+      type="button"
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.4, delay: (photo.index % 6) * 0.05 }}
+      onClick={onClick}
+      className="group block w-full mb-4 break-inside-avoid rounded-xl overflow-hidden relative shadow-sm"
+    >
+      <img
+        src={errored ? FALLBACK_SRC : photo.src}
+        alt={photo.caption ?? photo.category}
+        loading="lazy"
+        decoding="async"
+        width={photo.width}
+        height={photo.height}
+        onError={() => setErrored(true)}
+        className="w-full h-auto object-cover transition-transform duration-500 group-hover:scale-105"
+      />
+      {photo.caption && (
+        <div className="absolute inset-0 bg-black/0 group-hover:bg-black/40 transition-colors duration-300 flex items-end">
+          <span className="text-white text-sm font-medium px-3 py-2 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+            {photo.caption}
+          </span>
+        </div>
+      )}
+    </motion.button>
+  )
+}
 
 export default function Gallery() {
-  const [photos, setPhotos] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [loadError, setLoadError] = useState(false)
   const [selectedCategory, setSelectedCategory] = useState('')
   const [lightboxIndex, setLightboxIndex] = useState(null)
-  const [retryKey, setRetryKey] = useState(0)
-
-  const retry = useCallback(() => setRetryKey((key) => key + 1), [])
-
-  useEffect(() => {
-    let cancelled = false
-    const controller = new AbortController()
-    const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS)
-
-    async function load() {
-      setLoading(true)
-      setLoadError(false)
-
-      const { data, error } = await supabase.rpc('get_gallery_photos').abortSignal(controller.signal)
-      clearTimeout(timeout)
-      if (cancelled) return
-
-      if (error) {
-        setLoadError(true)
-      } else {
-        setPhotos(data ?? [])
-      }
-      setLoading(false)
-    }
-
-    load()
-    return () => {
-      cancelled = true
-      clearTimeout(timeout)
-      controller.abort()
-    }
-  }, [retryKey])
 
   const albums = useMemo(() => {
-    const all = { value: '', label: 'All', count: photos.length }
+    const all = { value: '', label: 'All', count: PHOTOS.length }
     const categories = GALLERY_CATEGORIES.map((cat) => ({
       value: cat,
       label: cat,
-      count: photos.filter((p) => p.category === cat).length,
+      count: PHOTOS.filter((p) => p.category === cat).length,
     })).filter((cat) => cat.count > 0)
     return [all, ...categories]
-  }, [photos])
+  }, [])
 
-  const visiblePhotos = selectedCategory ? photos.filter((p) => p.category === selectedCategory) : photos
+  const visiblePhotos = selectedCategory ? PHOTOS.filter((p) => p.category === selectedCategory) : PHOTOS
 
   const handleNavigate = (direction) => {
     setLightboxIndex((prev) => {
@@ -157,53 +156,12 @@ export default function Gallery() {
 
           {/* Masonry grid */}
           <div className="flex-1 min-w-0">
-            {loading ? (
-              <div className="flex items-center justify-center py-24">
-                <Spinner className="w-8 h-8" />
-              </div>
-            ) : loadError ? (
-              <EmptyState
-                icon={AlertCircle}
-                title="Couldn't load the gallery"
-                description="Something went wrong on our end. Please try again in a moment."
-                action={
-                  <Button variant="secondary" onClick={retry}>
-                    <RefreshCw className="w-4 h-4" />
-                    Try Again
-                  </Button>
-                }
-              />
-            ) : visiblePhotos.length === 0 ? (
+            {visiblePhotos.length === 0 ? (
               <EmptyState icon={ImageIcon} title="No photos yet" description="Check back soon for event highlights." />
             ) : (
               <div className="columns-2 sm:columns-3 gap-4 [column-fill:_balance]">
                 {visiblePhotos.map((photo, index) => (
-                  <motion.button
-                    key={photo.id}
-                    type="button"
-                    initial={{ opacity: 0, y: 12 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.4, delay: (index % 6) * 0.05 }}
-                    onClick={() => setLightboxIndex(index)}
-                    className="group block w-full mb-4 break-inside-avoid rounded-xl overflow-hidden relative shadow-sm"
-                  >
-                    <img
-                      src={photo.url}
-                      alt={photo.caption ?? photo.category}
-                      loading="lazy"
-                      decoding="async"
-                      width={photo.width || undefined}
-                      height={photo.height || undefined}
-                      className="w-full h-auto object-cover transition-transform duration-500 group-hover:scale-105"
-                    />
-                    {photo.caption && (
-                      <div className="absolute inset-0 bg-black/0 group-hover:bg-black/40 transition-colors duration-300 flex items-end">
-                        <span className="text-white text-sm font-medium px-3 py-2 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
-                          {photo.caption}
-                        </span>
-                      </div>
-                    )}
-                  </motion.button>
+                  <GalleryPhoto key={photo.id} photo={photo} onClick={() => setLightboxIndex(index)} />
                 ))}
               </div>
             )}

@@ -22,7 +22,6 @@ import ClientsList from './pages/admin/ClientsList'
 import ClientDetail from './pages/admin/ClientDetail'
 import StaffManagement from './pages/admin/StaffManagement'
 import SoftReserves from './pages/admin/SoftReserves'
-import AdminGallery from './pages/admin/Gallery'
 import ChatbotSettings from './pages/admin/ChatbotSettings'
 import MessengerBot from './pages/admin/MessengerBot'
 import Attendance from './pages/admin/Attendance'
@@ -143,7 +142,6 @@ function App() {
                 <Route path="/admin/clients" element={<ClientsList />} />
                 <Route path="/admin/clients/:id" element={<ClientDetail />} />
                 <Route path="/admin/soft-reserves" element={<SoftReserves />} />
-                <Route path="/admin/gallery" element={<AdminGallery />} />
                 <Route path="/admin/chatbot-settings" element={<ChatbotSettings />} />
                 <Route path="/admin/messenger-bot" element={<MessengerBot />} />
                 <Route path="/admin/staff" element={<StaffManagement />} />
