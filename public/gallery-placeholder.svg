@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" width="400" height="300">
+  <rect width="400" height="300" fill="#F5F0DC"/>
+  <g fill="none" stroke="#C9A84C" stroke-width="2.5">
+    <rect x="110" y="95" width="180" height="130" rx="8"/>
+    <circle cx="155" cy="135" r="14"/>
+    <path d="M110 205 L175 150 L215 185 L250 155 L290 200" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text x="200" y="250" font-family="Georgia, 'Playfair Display', serif" font-size="15" fill="#722F37" text-anchor="middle">
+    Photo unavailable
+  </text>
+</svg>
