@@ -4,8 +4,10 @@ name: Attendance Reminders
 # "30 minutes before event" check — this runs the check instead, on a
 # schedule GitHub Actions supports natively for free.
 on:
-  schedule:
-    - cron: '*/10 * * * *'
+  # Disabled — was spamming failed-run emails. Re-enable by uncommenting
+  # once the root cause of the failing runs is fixed.
+  # schedule:
+  #   - cron: '*/10 * * * *'
   workflow_dispatch: {}
 
 jobs:

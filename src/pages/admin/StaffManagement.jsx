@@ -135,8 +135,8 @@ export default function StaffManagement() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="font-heading text-2xl font-bold text-wine">Staff</h1>
-          <p className="text-sm text-text-muted mt-1">Manage your team and their login access.</p>
+          <h1 className="font-heading text-2xl font-bold text-wine">Team Accounts</h1>
+          <p className="text-sm text-text-muted mt-1">Manage your team, their roles, and their login access.</p>
         </div>
         <Button onClick={() => setFormTarget(null)}>
           <Plus className="w-4 h-4" /> Add Staff

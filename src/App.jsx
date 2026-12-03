@@ -29,6 +29,7 @@ import AdminPayroll from './pages/admin/AdminPayroll'
 import AdminPayrollDetail from './pages/admin/AdminPayrollDetail'
 import Reports from './pages/admin/Reports'
 import Settings from './pages/admin/Settings'
+import SettingsLayout from './components/admin/settings/SettingsLayout'
 import AddonCatalog from './pages/admin/AddonCatalog'
 import AccountingLayout from './components/admin/accounting/AccountingLayout'
 import AccountingDashboard from './pages/admin/accounting/AccountingDashboard'
@@ -138,18 +139,22 @@ function App() {
                 <Route path="/admin/bookings/:id" element={<BookingDetail />} />
                 <Route path="/admin/bookings/:id/edit" element={<BookingEdit />} />
                 <Route path="/admin/upcoming-menus" element={<UpcomingMenus />} />
-                <Route path="/admin/menu" element={<MenuManager />} />
+                <Route path="/admin/menu" element={<Navigate to="/admin/settings/menu" replace />} />
                 <Route path="/admin/clients" element={<ClientsList />} />
                 <Route path="/admin/clients/:id" element={<ClientDetail />} />
                 <Route path="/admin/soft-reserves" element={<SoftReserves />} />
                 <Route path="/admin/chatbot-settings" element={<ChatbotSettings />} />
                 <Route path="/admin/messenger-bot" element={<MessengerBot />} />
-                <Route path="/admin/staff" element={<StaffManagement />} />
+                <Route path="/admin/staff" element={<Navigate to="/admin/settings/team" replace />} />
                 <Route path="/admin/attendance" element={<Attendance />} />
                 <Route path="/admin/payroll" element={<AdminPayroll />} />
                 <Route path="/admin/payroll/:reportId" element={<AdminPayrollDetail />} />
                 <Route path="/admin/reports" element={<Reports />} />
-                <Route path="/admin/settings" element={<Settings />} />
+                <Route path="/admin/settings" element={<SettingsLayout />}>
+                  <Route index element={<Settings />} />
+                  <Route path="menu" element={<MenuManager />} />
+                  <Route path="team" element={<StaffManagement />} />
+                </Route>
                 <Route path="/admin/addon-catalog" element={<AddonCatalog />} />
                 <Route path="/admin/accounting" element={<AccountingLayout />}>
                   <Route index element={<AccountingDashboard />} />

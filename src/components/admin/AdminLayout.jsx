@@ -4,21 +4,12 @@ import {
   LayoutDashboard,
   Calendar,
   CalendarDays,
-  Users,
-  ChefHat,
   UtensilsCrossed,
-  ShoppingCart,
   BarChart3,
   Settings,
   LogOut,
   Menu as MenuIcon,
-  Wallet,
   PiggyBank,
-  QrCode,
-  Inbox,
-  MessageCircle,
-  MessageSquare,
-  Sparkles,
 } from 'lucide-react'
 import { useAuth } from '../../hooks/useAuth'
 import { BUSINESS } from '../../lib/constants'
@@ -28,32 +19,39 @@ import NotificationBell from './NotificationBell'
 import BookingDetailDrawer from './booking-detail/BookingDetailDrawer'
 
 // Grab/Shopee-style persistent bottom bar for mobile — a quick-access
-// subset of NAV_ITEMS, not a replacement for it. "More" reuses the
+// subset of NAV_SECTIONS, not a replacement for it. "More" reuses the
 // existing slide-out sidebar (setMobileOpen) instead of a separate page,
 // so the full nav list stays in one place.
 const BOTTOM_NAV_ITEMS = [
   { to: '/admin/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { to: '/admin/bookings', label: 'Bookings', icon: CalendarDays },
-  { to: '/admin/accounting', label: 'Payments', icon: Wallet },
+  { to: '/admin/upcoming-menus', label: 'Prep', icon: UtensilsCrossed },
 ]
 
-const NAV_ITEMS = [
-  { to: '/admin/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { to: '/admin/calendar', label: 'Calendar', icon: Calendar },
-  { to: '/admin/bookings', label: 'Bookings', icon: CalendarDays },
-  { to: '/admin/upcoming-menus', label: 'Event Menu & Costing', icon: ShoppingCart },
-  { to: '/admin/clients', label: 'Clients', icon: Users },
-  { to: '/admin/soft-reserves', label: 'Soft Reserves', icon: Inbox },
-  { to: '/admin/staff', label: 'Staff', icon: ChefHat },
-  { to: '/admin/attendance', label: 'Attendance', icon: QrCode },
-  { to: '/admin/payroll', label: 'Payroll', icon: Wallet },
-  { to: '/admin/menu', label: 'Menu', icon: UtensilsCrossed },
-  { to: '/admin/addon-catalog', label: 'Add-On Catalog', icon: Sparkles },
-  { to: '/admin/accounting', label: 'Accounting', icon: PiggyBank },
-  { to: '/admin/reports', label: 'Reports', icon: BarChart3 },
-  { to: '/admin/chatbot-settings', label: 'Chatbot Settings', icon: MessageCircle },
-  { to: '/admin/messenger-bot', label: 'Messenger Bot', icon: MessageSquare },
-  { to: '/admin/settings', label: 'Settings', icon: Settings },
+// Trimmed to the pages used day-to-day. Clients, Soft Reserves, Attendance,
+// Payroll, Add-On Catalog, Chatbot Settings, and Messenger Bot still have
+// working routes — they're just no longer in the sidebar — so nothing here
+// deletes data or breaks a direct link to those pages.
+const NAV_SECTIONS = [
+  {
+    items: [
+      { to: '/admin/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+      { to: '/admin/calendar', label: 'Calendar', icon: Calendar },
+      { to: '/admin/bookings', label: 'Bookings', icon: CalendarDays },
+      { to: '/admin/upcoming-menus', label: 'Event Menu & Prep', icon: UtensilsCrossed },
+    ],
+  },
+  {
+    heading: 'Pera',
+    items: [
+      { to: '/admin/accounting', label: 'Accounting', icon: PiggyBank },
+      { to: '/admin/reports', label: 'Reports', icon: BarChart3 },
+    ],
+  },
+  {
+    heading: 'Setup',
+    items: [{ to: '/admin/settings', label: 'Settings', icon: Settings }],
+  },
 ]
 
 export default function AdminLayout() {
@@ -97,23 +95,32 @@ export default function AdminLayout() {
         </div>
 
         <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
-          {NAV_ITEMS.map(({ to, label, icon: Icon }) => (
-            <NavLink
-              key={to}
-              to={to}
-              onClick={() => setMobileOpen(false)}
-              className={({ isActive }) =>
-                cn(
-                  'flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors',
-                  isActive
-                    ? 'bg-wine/10 text-wine'
-                    : 'text-text-muted hover:bg-wine/5 hover:text-wine'
-                )
-              }
-            >
-              <Icon className="w-4 h-4" />
-              {label}
-            </NavLink>
+          {NAV_SECTIONS.map((section, index) => (
+            <div key={section.heading ?? index} className={index > 0 ? 'pt-3' : undefined}>
+              {section.heading && (
+                <p className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wide text-text-muted">
+                  {section.heading}
+                </p>
+              )}
+              {section.items.map(({ to, label, icon: Icon }) => (
+                <NavLink
+                  key={to}
+                  to={to}
+                  onClick={() => setMobileOpen(false)}
+                  className={({ isActive }) =>
+                    cn(
+                      'flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors',
+                      isActive
+                        ? 'bg-wine/10 text-wine'
+                        : 'text-text-muted hover:bg-wine/5 hover:text-wine'
+                    )
+                  }
+                >
+                  <Icon className="w-4 h-4" />
+                  {label}
+                </NavLink>
+              ))}
+            </div>
           ))}
         </nav>
 

@@ -319,7 +319,7 @@ export const ADDON_REQUEST_STATUS_LABELS = {
   declined: 'Declined',
 }
 
-export const STAFF_ROLES = ['waiter', 'team_leader', 'cook', 'driver']
+export const STAFF_ROLES = ['captain', 'team_leader', 'cook', 'waiter', 'driver']
 
 export const CHECKLIST_CATEGORIES = ['setup', 'food_prep', 'equipment', 'service', 'cleanup']
 
@@ -413,9 +413,10 @@ export const CHANGE_REQUEST_TYPE_LABELS = {
 }
 
 export const STAFF_ROLE_LABELS = {
-  waiter: 'Waiter',
+  captain: 'Captain',
   team_leader: 'Team Leader',
   cook: 'Cook',
+  waiter: 'Waiter',
   driver: 'Driver',
 }
 
