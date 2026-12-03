@@ -18,6 +18,7 @@ import PaymentSection from './PaymentSection'
 import ContractSection from './ContractSection'
 import UpdatesTimeline from './UpdatesTimeline'
 import ChangeRequestsSection from './ChangeRequestsSection'
+import EventLogisticsCard from './EventLogisticsCard'
 import StaffAssignmentsSection from './StaffAssignmentsSection'
 import ChecklistSection from './ChecklistSection'
 import InternalNotesCard from './InternalNotesCard'
@@ -209,6 +210,7 @@ export default function BookingDetailContent({ bookingId, variant = 'page', onCl
       <ClientPortalCard booking={booking} />
       <WeddingPortalCard booking={booking} />
       <EventCheckinQRCard booking={booking} />
+      <EventLogisticsCard booking={booking} onChange={loadBooking} />
       <StaffAssignmentsSection bookingId={booking.id} />
       <ChecklistSection bookingId={booking.id} />
       <InternalNotesCard booking={booking} onChange={loadBooking} />

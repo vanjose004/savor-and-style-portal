@@ -1,4 +1,4 @@
-import { startOfMonth, endOfMonth, format, subMonths, formatDistanceToNow } from 'date-fns'
+import { startOfMonth, endOfMonth, startOfWeek, endOfWeek, format, subMonths, formatDistanceToNow } from 'date-fns'
 
 /** Merge class names, skipping falsy values. */
 export function cn(...classes) {
@@ -87,6 +87,14 @@ export function getMonthBounds(date = new Date()) {
   return {
     start: format(startOfMonth(date), 'yyyy-MM-dd'),
     end: format(endOfMonth(date), 'yyyy-MM-dd'),
+  }
+}
+
+/** Returns the YYYY-MM-DD bounds (inclusive, Sun-Sat) of the week containing `date`. */
+export function getWeekBounds(date = new Date()) {
+  return {
+    start: format(startOfWeek(date), 'yyyy-MM-dd'),
+    end: format(endOfWeek(date), 'yyyy-MM-dd'),
   }
 }
 

@@ -1,8 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import {
   LayoutDashboard,
-  Calendar,
   CalendarDays,
   UtensilsCrossed,
   BarChart3,
@@ -10,13 +9,18 @@ import {
   LogOut,
   Menu as MenuIcon,
   PiggyBank,
+  ChevronsLeft,
+  ChevronsRight,
 } from 'lucide-react'
 import { useAuth } from '../../hooks/useAuth'
 import { BUSINESS } from '../../lib/constants'
 import { cn } from '../../lib/utils'
 import Logo from '../ui/Logo'
 import NotificationBell from './NotificationBell'
+import GlobalSearch from './GlobalSearch'
 import BookingDetailDrawer from './booking-detail/BookingDetailDrawer'
+
+const SIDEBAR_COLLAPSED_KEY = 'admin:sidebar-collapsed'
 
 // Grab/Shopee-style persistent bottom bar for mobile — a quick-access
 // subset of NAV_SECTIONS, not a replacement for it. "More" reuses the
@@ -25,20 +29,19 @@ import BookingDetailDrawer from './booking-detail/BookingDetailDrawer'
 const BOTTOM_NAV_ITEMS = [
   { to: '/admin/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { to: '/admin/bookings', label: 'Bookings', icon: CalendarDays },
-  { to: '/admin/upcoming-menus', label: 'Prep', icon: UtensilsCrossed },
+  { to: '/admin/bookings/prep', label: 'Prep', icon: UtensilsCrossed },
 ]
 
 // Trimmed to the pages used day-to-day. Clients, Soft Reserves, Attendance,
 // Payroll, Add-On Catalog, Chatbot Settings, and Messenger Bot still have
 // working routes — they're just no longer in the sidebar — so nothing here
-// deletes data or breaks a direct link to those pages.
+// deletes data or breaks a direct link to those pages. Calendar and Event
+// Menu & Prep are now tabs inside Bookings rather than separate nav items.
 const NAV_SECTIONS = [
   {
     items: [
       { to: '/admin/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-      { to: '/admin/calendar', label: 'Calendar', icon: Calendar },
       { to: '/admin/bookings', label: 'Bookings', icon: CalendarDays },
-      { to: '/admin/upcoming-menus', label: 'Event Menu & Prep', icon: UtensilsCrossed },
     ],
   },
   {
@@ -58,9 +61,25 @@ export default function AdminLayout() {
   const { signOut } = useAuth()
   const navigate = useNavigate()
   const [mobileOpen, setMobileOpen] = useState(false)
+  const [collapsed, setCollapsed] = useState(() => {
+    try {
+      return localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === '1'
+    } catch {
+      return false
+    }
+  })
   const [drawerBookingId, setDrawerBookingId] = useState(null)
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [bookingsRefreshKey, setBookingsRefreshKey] = useState(0)
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(SIDEBAR_COLLAPSED_KEY, collapsed ? '1' : '0')
+    } catch {
+      // localStorage unavailable (private browsing, etc.) — collapse state
+      // just won't persist across reloads, which is harmless.
+    }
+  }, [collapsed])
 
   const handleSignOut = async () => {
     await signOut()
@@ -80,15 +99,21 @@ export default function AdminLayout() {
     <div className="admin-shell min-h-screen flex bg-cream">
       <aside
         className={cn(
-          'fixed inset-y-0 left-0 z-40 w-64 bg-warm-white text-text-dark border-r border-gold/10 flex flex-col transform transition-transform duration-200 lg:translate-x-0 lg:static',
-          mobileOpen ? 'translate-x-0' : '-translate-x-full'
+          'fixed inset-y-0 left-0 z-40 bg-warm-white text-text-dark border-r border-gold/10 flex flex-col transform transition-all duration-200 lg:translate-x-0 lg:static',
+          mobileOpen ? 'translate-x-0' : '-translate-x-full',
+          collapsed ? 'w-64 lg:w-[72px]' : 'w-64'
         )}
       >
         <div className="h-[2px] shrink-0 bg-wine" aria-hidden="true" />
 
-        <div className="px-6 py-5 border-b border-gold/10 flex items-center gap-3">
+        <div
+          className={cn(
+            'border-b border-gold/10 flex items-center gap-3',
+            collapsed ? 'px-3 py-5 lg:justify-center' : 'px-6 py-5'
+          )}
+        >
           <Logo className="w-10 h-10 text-wine shrink-0" />
-          <div>
+          <div className={collapsed ? 'lg:hidden' : undefined}>
             <h1 className="font-heading text-xl font-bold leading-tight">Savor and Style</h1>
             <p className="text-xs text-text-muted mt-1">{BUSINESS.displayLocation}</p>
           </div>
@@ -98,7 +123,12 @@ export default function AdminLayout() {
           {NAV_SECTIONS.map((section, index) => (
             <div key={section.heading ?? index} className={index > 0 ? 'pt-3' : undefined}>
               {section.heading && (
-                <p className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wide text-text-muted">
+                <p
+                  className={cn(
+                    'px-3 pb-1 text-[11px] font-semibold uppercase tracking-wide text-text-muted',
+                    collapsed && 'lg:hidden'
+                  )}
+                >
                   {section.heading}
                 </p>
               )}
@@ -107,30 +137,48 @@ export default function AdminLayout() {
                   key={to}
                   to={to}
                   onClick={() => setMobileOpen(false)}
+                  title={collapsed ? label : undefined}
                   className={({ isActive }) =>
                     cn(
                       'flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors',
+                      collapsed && 'lg:justify-center',
                       isActive
                         ? 'bg-wine/10 text-wine'
                         : 'text-text-muted hover:bg-wine/5 hover:text-wine'
                     )
                   }
                 >
-                  <Icon className="w-4 h-4" />
-                  {label}
+                  <Icon className="w-4 h-4 shrink-0" />
+                  <span className={collapsed ? 'lg:hidden' : undefined}>{label}</span>
                 </NavLink>
               ))}
             </div>
           ))}
         </nav>
 
-        <div className="px-3 py-4 border-t border-gold/10">
+        <div className="px-3 py-3 border-t border-gold/10 space-y-1">
+          <button
+            type="button"
+            onClick={() => setCollapsed((prev) => !prev)}
+            title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            className={cn(
+              'hidden lg:flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium text-text-muted hover:bg-wine/5 hover:text-wine w-full transition-colors',
+              collapsed && 'justify-center'
+            )}
+          >
+            {collapsed ? <ChevronsRight className="w-4 h-4 shrink-0" /> : <ChevronsLeft className="w-4 h-4 shrink-0" />}
+            <span className={collapsed ? 'lg:hidden' : undefined}>Collapse</span>
+          </button>
           <button
             onClick={handleSignOut}
-            className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium text-text-muted hover:bg-wine/5 hover:text-wine w-full transition-colors"
+            title={collapsed ? 'Log Out' : undefined}
+            className={cn(
+              'flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium text-text-muted hover:bg-wine/5 hover:text-wine w-full transition-colors',
+              collapsed && 'lg:justify-center'
+            )}
           >
-            <LogOut className="w-4 h-4" />
-            Log Out
+            <LogOut className="w-4 h-4 shrink-0" />
+            <span className={collapsed ? 'lg:hidden' : undefined}>Log Out</span>
           </button>
         </div>
       </aside>
@@ -143,20 +191,28 @@ export default function AdminLayout() {
       )}
 
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="flex items-center px-4 lg:px-8 py-3 bg-warm-white border-b border-gold/20 sticky top-0 z-20">
-          <div className="flex items-center gap-2 lg:hidden">
-            <Logo className="w-8 h-8 text-wine shrink-0" />
-            <h1 className="font-heading text-lg font-bold text-wine">Savor and Style</h1>
+        <header className="bg-warm-white border-b border-gold/20 sticky top-0 z-20">
+          <div className="flex items-center gap-3 px-4 lg:px-8 py-3">
+            <div className="flex items-center gap-2 lg:hidden shrink-0">
+              <Logo className="w-8 h-8 text-wine shrink-0" />
+              <h1 className="font-heading text-lg font-bold text-wine">Savor and Style</h1>
+            </div>
+            <div className="hidden sm:block flex-1 max-w-xs">
+              <GlobalSearch onOpenBooking={openBookingDrawer} />
+            </div>
+            <div className="flex items-center gap-3 ml-auto">
+              <NotificationBell onOpenBooking={openBookingDrawer} />
+              <button onClick={() => setMobileOpen(true)} aria-label="Open menu" className="lg:hidden">
+                <MenuIcon className="w-6 h-6 text-wine" />
+              </button>
+            </div>
           </div>
-          <div className="flex items-center gap-3 ml-auto">
-            <NotificationBell onOpenBooking={openBookingDrawer} />
-            <button onClick={() => setMobileOpen(true)} aria-label="Open menu" className="lg:hidden">
-              <MenuIcon className="w-6 h-6 text-wine" />
-            </button>
+          <div className="px-4 pb-3 sm:hidden">
+            <GlobalSearch onOpenBooking={openBookingDrawer} />
           </div>
         </header>
 
-        <main className="flex-1 p-4 pb-20 lg:p-8 lg:pb-8 max-w-6xl w-full mx-auto">
+        <main className="flex-1 p-4 pb-20 lg:p-8 lg:pb-8 max-w-[1400px] w-full mx-auto">
           <Outlet context={{ openBookingDrawer, bookingsRefreshKey }} />
         </main>
       </div>

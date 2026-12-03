@@ -1,87 +1,62 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
-import {
-  CalendarDays,
-  CalendarClock,
-  CalendarPlus,
-  Wallet,
-  AlertCircle,
-  Banknote,
-  ClipboardList,
-  MessageSquareWarning,
-  UtensilsCrossed,
-  Receipt,
-} from 'lucide-react'
+import { useOutletContext } from 'react-router-dom'
+import { TrendingUp, Banknote, AlertCircle, CalendarClock, CalendarDays, ClipboardList } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useToast } from '../../hooks/useToast'
 import Card from '../../components/ui/Card'
-import Button from '../../components/ui/Button'
 import StatCard from '../../components/ui/StatCard'
 import StatusBadge from '../../components/ui/StatusBadge'
+import Badge from '../../components/ui/Badge'
 import Spinner from '../../components/ui/Spinner'
 import EmptyState from '../../components/ui/EmptyState'
-import { formatCurrency, formatDate, formatTime, formatDateTime } from '../../lib/utils'
-import { calculateBookingQuote } from '../../lib/bookings'
+import { cn, formatCurrency, formatDate, formatTime, getMonthBounds, getWeekBounds } from '../../lib/utils'
 
-const REQUEST_TYPE_LABELS = {
-  menu_suggestion: 'Menu suggestion',
-  headcount_change: 'Headcount change',
-  venue_change: 'Venue change',
-  special_request: 'Special request',
-  other: 'Request',
-}
+const PERIOD_FILTERS = [
+  { key: 'today', label: 'Today' },
+  { key: 'week', label: 'This Week' },
+  { key: 'month', label: 'This Month' },
+]
 
-// Flat gold top accent for this page's panels — applied via className
-// only, since Card is shared with client-facing pages and is never edited
-// directly. Resolves to the admin night-sky palette because this page
-// always renders inside AdminLayout's .admin-shell scope.
-const CARD_TOP_ACCENT =
-  "relative overflow-hidden before:content-[''] before:absolute before:inset-x-0 before:top-0 before:h-[2px] before:bg-gold"
-
-// Short "(Package 2, +Lechon, +Cake Table — est. ₱40,300)" suffix for the
-// Recent Activity feed, so a booking submitted through the public /book
-// form shows its selections and estimated price at a glance without
-// opening the booking detail page. Same MENU_PACKAGE_PRICES table as the
-// booking detail breakdown, via calculateBookingQuote.
-function describeSelections(booking) {
-  const parts = []
-  if (booking.menu_package) parts.push(booking.menu_package)
-  if (booking.lechon_chopping) parts.push('+Lechon')
-  if ((booking.freebies ?? []).some((f) => f.name === 'Cake Table')) parts.push('+Cake Table')
-
-  const quote = calculateBookingQuote(booking)
-  if (quote) parts.push(`est. ${formatCurrency(quote.total)}`)
-
-  return parts.length > 0 ? ` (${parts.join(', ')})` : ''
-}
+const ACTION_HORIZON_DAYS = 14
+const BALANCE_DUE_DAYS = 7
 
 function toDateString(date) {
   return date.toISOString().slice(0, 10)
 }
 
+function getPeriodBounds(period) {
+  if (period === 'today') {
+    const today = toDateString(new Date())
+    return { start: today, end: today }
+  }
+  if (period === 'week') return getWeekBounds()
+  return getMonthBounds()
+}
+
+function getActionReasons(booking, balanceDueCutoff) {
+  const reasons = []
+  const hasConfirmedMenu = (booking.booking_menu_items ?? []).some((item) => item.status === 'confirmed')
+  if (!hasConfirmedMenu) reasons.push('Walang menu pa')
+  if (!booking.captain_id) reasons.push('Walang captain pa')
+  if (Number(booking.balance) > 0 && booking.event_date <= balanceDueCutoff) reasons.push('May balance na due')
+  return reasons
+}
+
 export default function AdminDashboard() {
   const { showToast } = useToast()
+  const { openBookingDrawer } = useOutletContext() ?? {}
+  const [period, setPeriod] = useState('month')
   const [loading, setLoading] = useState(true)
-  const [metrics, setMetrics] = useState({
-    totalBookings: 0,
-    upcomingThisMonth: 0,
-    totalRevenue: 0,
-    pendingBalance: 0,
-  })
-  const [alerts, setAlerts] = useState({ pendingChangeRequests: 0, pendingMenuSuggestions: 0 })
-  const [upcomingEvents, setUpcomingEvents] = useState([])
-  const [activity, setActivity] = useState([])
+  const [kpis, setKpis] = useState({ revenue: 0, collected: 0, pendingBalance: 0, eventCount: 0 })
+  const [actionItems, setActionItems] = useState([])
+  const [thisWeekEvents, setThisWeekEvents] = useState([])
   const [refreshKey, setRefreshKey] = useState(0)
 
   useEffect(() => {
     const channel = supabase
       .channel('admin-dashboard-live')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'change_requests' }, () =>
-        setRefreshKey((key) => key + 1)
-      )
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'bookings' }, () =>
-        setRefreshKey((key) => key + 1)
-      )
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'bookings' }, () => setRefreshKey((k) => k + 1))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'payments' }, () => setRefreshKey((k) => k + 1))
       .subscribe()
 
     return () => {
@@ -95,84 +70,38 @@ export default function AdminDashboard() {
     async function load() {
       setLoading(true)
 
+      const { start, end } = getPeriodBounds(period)
       const today = new Date()
-      const todayStr = toDateString(today)
-      const endOfMonth = new Date(today.getFullYear(), today.getMonth() + 1, 0)
-      const endOfMonthStr = toDateString(endOfMonth)
-      const in30Days = new Date(today)
-      in30Days.setDate(in30Days.getDate() + 30)
-      const in30DaysStr = toDateString(in30Days)
+      const horizon = new Date(today)
+      horizon.setDate(horizon.getDate() + ACTION_HORIZON_DAYS)
+      const balanceDueCutoff = new Date(today)
+      balanceDueCutoff.setDate(balanceDueCutoff.getDate() + BALANCE_DUE_DAYS)
+      const weekBounds = getWeekBounds()
 
-      const [
-        totalBookingsRes,
-        upcomingThisMonthRes,
-        paymentsRes,
-        pendingBalanceRes,
-        upcomingEventsRes,
-        pendingChangeRequestsRes,
-        pendingMenuRes,
-        recentBookingsRes,
-        recentPaymentsRes,
-        recentChangeRequestsRes,
-        recentMenuSuggestionsRes,
-      ] = await Promise.all([
-        supabase.from('bookings').select('*', { count: 'exact', head: true }),
+      const [revenueRes, collectedRes, pendingBalanceRes, eventCountRes, actionRes, thisWeekRes] = await Promise.all([
+        supabase.from('bookings').select('total_amount').gte('event_date', start).lte('event_date', end).neq('status', 'cancelled'),
+        supabase.from('payments').select('amount').gte('paid_at', `${start}T00:00:00`).lte('paid_at', `${end}T23:59:59`),
+        supabase.from('bookings').select('balance').gte('event_date', start).lte('event_date', end).gt('balance', 0).neq('status', 'cancelled'),
+        supabase.from('bookings').select('*', { count: 'exact', head: true }).gte('event_date', start).lte('event_date', end).neq('status', 'cancelled'),
         supabase
           .from('bookings')
-          .select('*', { count: 'exact', head: true })
-          .gte('event_date', todayStr)
-          .lte('event_date', endOfMonthStr)
-          .neq('status', 'cancelled'),
-        supabase.from('payments').select('amount'),
-        supabase.from('bookings').select('balance').gt('balance', 0).neq('status', 'cancelled'),
-        supabase
-          .from('bookings')
-          .select('id, booking_code, event_type, event_date, event_time, pax, status, clients(name)')
-          .gte('event_date', todayStr)
-          .lte('event_date', in30DaysStr)
+          .select('id, booking_code, event_date, pax, balance, captain_id, clients(name), booking_menu_items(status)')
+          .gte('event_date', toDateString(today))
+          .lte('event_date', toDateString(horizon))
           .neq('status', 'cancelled')
-          .order('event_date', { ascending: true })
-          .limit(10),
-        supabase.from('change_requests').select('*', { count: 'exact', head: true }).eq('status', 'pending'),
-        supabase.from('booking_menu_items').select('*', { count: 'exact', head: true }).eq('status', 'suggested'),
+          .order('event_date', { ascending: true }),
         supabase
           .from('bookings')
-          .select('id, booking_code, event_type, created_at, menu_package, lechon_chopping, freebies, clients(name)')
-          .order('created_at', { ascending: false })
-          .limit(5),
-        supabase
-          .from('payments')
-          .select('id, amount, payment_method, paid_at, booking_id, bookings(booking_code, clients(name))')
-          .order('paid_at', { ascending: false })
-          .limit(5),
-        supabase
-          .from('change_requests')
-          .select('id, request_type, submitted_at, booking_id, bookings(booking_code, clients(name))')
-          .order('submitted_at', { ascending: false })
-          .limit(5),
-        supabase
-          .from('booking_menu_items')
-          .select('id, dish_name, created_at, booking_id, bookings(booking_code, clients(name))')
-          .eq('suggested_by', 'client')
-          .order('created_at', { ascending: false })
-          .limit(5),
+          .select('id, booking_code, event_date, event_time, pax, status, clients(name)')
+          .gte('event_date', weekBounds.start)
+          .lte('event_date', weekBounds.end)
+          .neq('status', 'cancelled')
+          .order('event_date', { ascending: true }),
       ])
 
       if (cancelled) return
 
-      const firstError = [
-        totalBookingsRes,
-        upcomingThisMonthRes,
-        paymentsRes,
-        pendingBalanceRes,
-        upcomingEventsRes,
-        pendingChangeRequestsRes,
-        pendingMenuRes,
-        recentBookingsRes,
-        recentPaymentsRes,
-        recentChangeRequestsRes,
-        recentMenuSuggestionsRes,
-      ]
+      const firstError = [revenueRes, collectedRes, pendingBalanceRes, eventCountRes, actionRes, thisWeekRes]
         .map((res) => res.error)
         .find(Boolean)
 
@@ -182,57 +111,21 @@ export default function AdminDashboard() {
         return
       }
 
-      const totalRevenue = (paymentsRes.data ?? []).reduce((sum, p) => sum + Number(p.amount), 0)
-      const pendingBalance = (pendingBalanceRes.data ?? []).reduce((sum, b) => sum + Number(b.balance), 0)
-
-      setMetrics({
-        totalBookings: totalBookingsRes.count ?? 0,
-        upcomingThisMonth: upcomingThisMonthRes.count ?? 0,
-        totalRevenue,
-        pendingBalance,
+      setKpis({
+        revenue: (revenueRes.data ?? []).reduce((sum, b) => sum + Number(b.total_amount), 0),
+        collected: (collectedRes.data ?? []).reduce((sum, p) => sum + Number(p.amount), 0),
+        pendingBalance: (pendingBalanceRes.data ?? []).reduce((sum, b) => sum + Number(b.balance), 0),
+        eventCount: eventCountRes.count ?? 0,
       })
 
-      setAlerts({
-        pendingChangeRequests: pendingChangeRequestsRes.count ?? 0,
-        pendingMenuSuggestions: pendingMenuRes.count ?? 0,
-      })
+      const balanceDueCutoffStr = toDateString(balanceDueCutoff)
+      setActionItems(
+        (actionRes.data ?? [])
+          .map((b) => ({ ...b, reasons: getActionReasons(b, balanceDueCutoffStr) }))
+          .filter((b) => b.reasons.length > 0)
+      )
 
-      setUpcomingEvents(upcomingEventsRes.data ?? [])
-
-      const feed = [
-        ...(recentBookingsRes.data ?? []).map((b) => ({
-          id: `booking-${b.id}`,
-          date: b.created_at,
-          icon: CalendarPlus,
-          text: `New booking ${b.booking_code} — ${b.event_type} for ${b.clients?.name ?? 'a client'}${describeSelections(b)}`,
-          link: `/admin/bookings/${b.id}`,
-        })),
-        ...(recentPaymentsRes.data ?? []).map((p) => ({
-          id: `payment-${p.id}`,
-          date: p.paid_at,
-          icon: Banknote,
-          text: `Payment of ${formatCurrency(p.amount)} (${p.payment_method}) — ${p.bookings?.booking_code ?? ''} for ${p.bookings?.clients?.name ?? 'a client'}`,
-          link: `/admin/bookings/${p.booking_id}`,
-        })),
-        ...(recentChangeRequestsRes.data ?? []).map((cr) => ({
-          id: `change-${cr.id}`,
-          date: cr.submitted_at,
-          icon: MessageSquareWarning,
-          text: `${REQUEST_TYPE_LABELS[cr.request_type] ?? 'Request'} from ${cr.bookings?.clients?.name ?? 'a client'} — ${cr.bookings?.booking_code ?? ''}`,
-          link: `/admin/bookings/${cr.booking_id}`,
-        })),
-        ...(recentMenuSuggestionsRes.data ?? []).map((m) => ({
-          id: `menu-${m.id}`,
-          date: m.created_at,
-          icon: UtensilsCrossed,
-          text: `${m.bookings?.clients?.name ?? 'A client'} suggested "${m.dish_name}" — ${m.bookings?.booking_code ?? ''}`,
-          link: `/admin/bookings/${m.booking_id}`,
-        })),
-      ]
-        .sort((a, b) => new Date(b.date) - new Date(a.date))
-        .slice(0, 8)
-
-      setActivity(feed)
+      setThisWeekEvents(thisWeekRes.data ?? [])
       setLoading(false)
     }
 
@@ -246,7 +139,9 @@ export default function AdminDashboard() {
     return () => {
       cancelled = true
     }
-  }, [showToast, refreshKey])
+  }, [period, refreshKey, showToast])
+
+  const periodLabel = PERIOD_FILTERS.find((p) => p.key === period)?.label ?? ''
 
   if (loading) {
     return (
@@ -257,83 +152,95 @@ export default function AdminDashboard() {
   }
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="font-heading text-2xl font-bold text-wine">Dashboard</h1>
-          <p className="text-sm text-text-muted mt-1">Overview of bookings, payments, and activity.</p>
+          <p className="text-sm text-text-muted mt-1">Overview of bookings and payments.</p>
         </div>
-        <div className="grid grid-cols-3 gap-2 w-full sm:w-auto sm:flex sm:flex-wrap sm:gap-2">
-          <Button as={Link} to="/admin/bookings/new" className="flex-col gap-1 py-3 sm:flex-row sm:gap-2 sm:py-2">
-            <CalendarPlus className="w-5 h-5 sm:w-4 sm:h-4" />
-            <span className="text-xs sm:text-sm">New Booking</span>
-          </Button>
-          <Button as={Link} to="/admin/bookings" variant="secondary" className="flex-col gap-1 py-3 sm:flex-row sm:gap-2 sm:py-2">
-            <Banknote className="w-5 h-5 sm:w-4 sm:h-4" />
-            <span className="text-xs sm:text-sm">Record Payment</span>
-          </Button>
-          <Button as={Link} to="/admin/bookings" variant="secondary" className="flex-col gap-1 py-3 sm:flex-row sm:gap-2 sm:py-2">
-            <ClipboardList className="w-5 h-5 sm:w-4 sm:h-4" />
-            <span className="text-xs sm:text-sm">Add Update</span>
-          </Button>
+        <div className="flex gap-2">
+          {PERIOD_FILTERS.map((p) => (
+            <button
+              key={p.key}
+              type="button"
+              onClick={() => setPeriod(p.key)}
+              className={cn(
+                'px-3 py-1.5 rounded-full text-sm font-medium border transition-colors whitespace-nowrap',
+                period === p.key ? 'text-white border-wine' : 'text-text-muted border-gold/30 hover:border-wine/40'
+              )}
+              style={period === p.key ? { backgroundColor: '#6B1A1A' } : undefined}
+            >
+              {p.label}
+            </button>
+          ))}
         </div>
       </div>
 
-      {(alerts.pendingChangeRequests > 0 || alerts.pendingMenuSuggestions > 0) && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          {alerts.pendingChangeRequests > 0 && (
-            <Link
-              to="/admin/bookings"
-              className="flex items-center gap-3 rounded-xl border border-warning/30 bg-warning/10 px-4 py-3 text-sm text-warning hover:bg-warning/15 transition-colors"
-            >
-              <MessageSquareWarning className="w-5 h-5 shrink-0" />
-              <span>
-                <strong>{alerts.pendingChangeRequests}</strong> pending change request
-                {alerts.pendingChangeRequests === 1 ? '' : 's'} awaiting review
-              </span>
-            </Link>
-          )}
-          {alerts.pendingMenuSuggestions > 0 && (
-            <Link
-              to="/admin/bookings"
-              className="flex items-center gap-3 rounded-xl border border-warning/30 bg-warning/10 px-4 py-3 text-sm text-warning hover:bg-warning/15 transition-colors"
-            >
-              <UtensilsCrossed className="w-5 h-5 shrink-0" />
-              <span>
-                <strong>{alerts.pendingMenuSuggestions}</strong> menu suggestion
-                {alerts.pendingMenuSuggestions === 1 ? '' : 's'} awaiting confirmation
-              </span>
-            </Link>
-          )}
-        </div>
-      )}
-
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        <StatCard icon={CalendarDays} label="Total Bookings" value={metrics.totalBookings} />
-        <StatCard icon={CalendarClock} label="Upcoming This Month" value={metrics.upcomingThisMonth} />
-        <StatCard icon={Wallet} label="Revenue Collected" value={formatCurrency(metrics.totalRevenue)} />
-        <StatCard icon={AlertCircle} label="Pending Balances" value={formatCurrency(metrics.pendingBalance)} />
+        <StatCard icon={TrendingUp} label={`Kita (${periodLabel})`} value={formatCurrency(kpis.revenue)} />
+        <StatCard icon={Banknote} label={`Nakolekta (${periodLabel})`} value={formatCurrency(kpis.collected)} />
+        <StatCard icon={AlertCircle} label={`Pending Balance (${periodLabel})`} value={formatCurrency(kpis.pendingBalance)} />
+        <StatCard icon={CalendarClock} label={`Events (${periodLabel})`} value={kpis.eventCount} />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <Card title="Upcoming Events (Next 30 Days)" className={CARD_TOP_ACCENT}>
-          {upcomingEvents.length === 0 ? (
+        <Card title="Kailangan ng Aksyon">
+          {actionItems.length === 0 ? (
             <EmptyState
-              icon={CalendarDays}
-              title="No upcoming events"
-              description="Bookings with an event date in the next 30 days will appear here."
+              icon={ClipboardList}
+              title="Wala pang kailangang aksyon"
+              description={`Lahat ng events sa susunod na ${ACTION_HORIZON_DAYS} araw ay may menu, captain, at updated na balance.`}
             />
           ) : (
             <ul className="divide-y divide-gold/10">
-              {upcomingEvents.map((booking) => (
+              {actionItems.map((booking) => (
                 <li key={booking.id}>
-                  <Link
-                    to={`/admin/bookings/${booking.id}`}
-                    className="flex items-center justify-between gap-4 py-3 -mx-2 px-2 rounded-lg hover:bg-cream/60 transition-colors"
+                  <button
+                    type="button"
+                    onClick={() => openBookingDrawer?.(booking.id)}
+                    className="w-full flex items-start justify-between gap-4 py-3 -mx-2 px-2 rounded-lg hover:bg-cream/60 transition-colors text-left"
                   >
                     <div className="min-w-0">
                       <p className="text-sm font-medium text-text-dark truncate">
-                        {booking.clients?.name ?? 'Unknown client'} — {booking.event_type}
+                        {booking.clients?.name ?? 'Unknown client'} · {formatDate(booking.event_date)}
+                      </p>
+                      <div className="flex flex-wrap gap-1 mt-1.5">
+                        {booking.reasons.map((reason) => (
+                          <Badge key={reason} color="warning">
+                            {reason}
+                          </Badge>
+                        ))}
+                      </div>
+                    </div>
+                    {Number(booking.balance) > 0 && (
+                      <span className="text-sm font-medium text-danger shrink-0">{formatCurrency(booking.balance)}</span>
+                    )}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+
+        <Card title="Events Ngayong Linggo">
+          {thisWeekEvents.length === 0 ? (
+            <EmptyState
+              icon={CalendarDays}
+              title="Walang events this week"
+              description="Bookings with an event date this week will appear here."
+            />
+          ) : (
+            <ul className="divide-y divide-gold/10">
+              {thisWeekEvents.map((booking) => (
+                <li key={booking.id}>
+                  <button
+                    type="button"
+                    onClick={() => openBookingDrawer?.(booking.id)}
+                    className="w-full flex items-center justify-between gap-4 py-3 -mx-2 px-2 rounded-lg hover:bg-cream/60 transition-colors text-left"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-text-dark truncate">
+                        {booking.clients?.name ?? 'Unknown client'}
                       </p>
                       <p className="text-xs text-text-muted mt-0.5">
                         {formatDate(booking.event_date)}
@@ -342,36 +249,7 @@ export default function AdminDashboard() {
                       </p>
                     </div>
                     <StatusBadge status={booking.status} />
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
-
-        <Card title="Recent Activity" className={CARD_TOP_ACCENT}>
-          {activity.length === 0 ? (
-            <EmptyState
-              icon={Receipt}
-              title="No recent activity"
-              description="New bookings, payments, change requests, and menu suggestions will show up here."
-            />
-          ) : (
-            <ul className="space-y-1">
-              {activity.map(({ id, icon: Icon, text, link, date }) => (
-                <li key={id}>
-                  <Link
-                    to={link}
-                    className="flex items-start gap-3 py-2.5 -mx-2 px-2 rounded-lg hover:bg-cream/60 transition-colors"
-                  >
-                    <span className="w-8 h-8 rounded-full bg-wine/10 text-wine flex items-center justify-center shrink-0 mt-0.5">
-                      <Icon className="w-4 h-4" />
-                    </span>
-                    <span className="min-w-0">
-                      <span className="text-sm text-text-dark block">{text}</span>
-                      <span className="text-xs text-text-muted">{formatDateTime(date)}</span>
-                    </span>
-                  </Link>
+                  </button>
                 </li>
               ))}
             </ul>

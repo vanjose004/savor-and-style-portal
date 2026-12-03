@@ -12,7 +12,9 @@ import Home from './pages/Home'
 import AdminLogin from './pages/admin/AdminLogin'
 import AdminDashboard from './pages/admin/AdminDashboard'
 import Calendar from './pages/admin/Calendar'
+import BookingsLayout from './components/admin/bookings/BookingsLayout'
 import BookingsList from './pages/admin/BookingsList'
+import BookingsPipeline from './pages/admin/BookingsPipeline'
 import BookingNew from './pages/admin/BookingNew'
 import BookingEdit from './pages/admin/BookingEdit'
 import BookingDetail from './pages/admin/BookingDetail'
@@ -133,12 +135,17 @@ function App() {
             <Route element={<RequireAdmin />}>
               <Route element={<AdminLayout />}>
                 <Route path="/admin/dashboard" element={<AdminDashboard />} />
-                <Route path="/admin/calendar" element={<Calendar />} />
-                <Route path="/admin/bookings" element={<BookingsList />} />
+                <Route path="/admin/bookings" element={<BookingsLayout />}>
+                  <Route index element={<BookingsList />} />
+                  <Route path="pipeline" element={<BookingsPipeline />} />
+                  <Route path="calendar" element={<Calendar />} />
+                  <Route path="prep" element={<UpcomingMenus />} />
+                </Route>
                 <Route path="/admin/bookings/new" element={<BookingNew />} />
                 <Route path="/admin/bookings/:id" element={<BookingDetail />} />
                 <Route path="/admin/bookings/:id/edit" element={<BookingEdit />} />
-                <Route path="/admin/upcoming-menus" element={<UpcomingMenus />} />
+                <Route path="/admin/calendar" element={<Navigate to="/admin/bookings/calendar" replace />} />
+                <Route path="/admin/upcoming-menus" element={<Navigate to="/admin/bookings/prep" replace />} />
                 <Route path="/admin/menu" element={<Navigate to="/admin/settings/menu" replace />} />
                 <Route path="/admin/clients" element={<ClientsList />} />
                 <Route path="/admin/clients/:id" element={<ClientDetail />} />

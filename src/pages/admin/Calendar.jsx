@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useOutletContext } from 'react-router-dom'
 import { ChevronLeft, ChevronRight, Plus, Trash2 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useToast } from '../../hooks/useToast'
@@ -56,6 +56,7 @@ function getCalendarDays(viewDate) {
 
 export default function Calendar() {
   const { showToast } = useToast()
+  const { openBookingDrawer } = useOutletContext() ?? {}
   const [viewDate, setViewDate] = useState(() => new Date())
   const [bookings, setBookings] = useState([])
   const [entries, setEntries] = useState([])
@@ -292,16 +293,17 @@ export default function Calendar() {
               <p className="text-sm text-text-muted">No bookings on this date.</p>
             ) : (
               dayBookings.map((b) => (
-                <Link
+                <button
                   key={b.id}
-                  to={`/admin/bookings/${b.id}`}
-                  className="flex items-center justify-between gap-2 rounded-lg border border-gold/20 px-3 py-2 hover:bg-cream transition-colors"
+                  type="button"
+                  onClick={() => openBookingDrawer?.(b.id)}
+                  className="w-full flex items-center justify-between gap-2 rounded-lg border border-gold/20 px-3 py-2 hover:bg-cream transition-colors text-left"
                 >
                   <span className="text-sm text-text-dark truncate">
                     {b.clients?.name ?? 'Unknown client'} · {b.event_type}
                   </span>
                   <span className={cn('w-2 h-2 rounded-full shrink-0', BOOKING_STATUS_DOT[b.status])} />
-                </Link>
+                </button>
               ))
             )}
           </div>
