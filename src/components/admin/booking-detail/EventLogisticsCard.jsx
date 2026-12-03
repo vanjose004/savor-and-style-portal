@@ -7,7 +7,7 @@ import Select from '../../ui/Select'
 import Input from '../../ui/Input'
 import { STAFF_ROLE_LABELS } from '../../../lib/constants'
 
-export default function EventLogisticsCard({ booking, onChange }) {
+export default function EventLogisticsCard({ booking, hasCatering = true, onChange }) {
   const { showToast } = useToast()
   const [staffOptions, setStaffOptions] = useState([])
   const [captainId, setCaptainId] = useState(booking.captain_id ?? '')
@@ -64,12 +64,14 @@ export default function EventLogisticsCard({ booking, onChange }) {
           value={captainId}
           onChange={(e) => setCaptainId(e.target.value)}
         />
-        <Input
-          type="time"
-          label="Buffet Ready Time"
-          value={buffetTime}
-          onChange={(e) => setBuffetTime(e.target.value)}
-        />
+        {hasCatering && (
+          <Input
+            type="time"
+            label="Buffet Ready Time"
+            value={buffetTime}
+            onChange={(e) => setBuffetTime(e.target.value)}
+          />
+        )}
       </div>
       <div className="mt-3 flex justify-end">
         <Button size="sm" onClick={handleSave} disabled={!dirty || saving}>

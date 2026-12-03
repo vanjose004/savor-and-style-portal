@@ -45,7 +45,7 @@ const NAV_SECTIONS = [
     ],
   },
   {
-    heading: 'Pera',
+    heading: 'Finance',
     items: [
       { to: '/admin/accounting', label: 'Accounting', icon: PiggyBank },
       { to: '/admin/reports', label: 'Reports', icon: BarChart3 },

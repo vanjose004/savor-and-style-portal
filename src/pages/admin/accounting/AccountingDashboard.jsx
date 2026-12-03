@@ -109,7 +109,7 @@ export default function AccountingDashboard() {
   const expensesThisMonth = sumByRange(expenses, 'expense_date', thisMonth.start, thisMonth.end)
   const cashOnHand = allTimeIncome - allTimeExpenses
   const incomeLastMonth = sumByRange(transactions, 'transaction_date', lastMonth.start, lastMonth.end)
-  const totalUtangBalance = payables.reduce((sum, p) => sum + Number(p.balance), 0)
+  const totalPayablesBalance = payables.reduce((sum, p) => sum + Number(p.balance), 0)
 
   const expensesThisMonthRows = expenses.filter(
     (e) => e.expense_date >= thisMonth.start && e.expense_date <= thisMonth.end
@@ -149,7 +149,7 @@ export default function AccountingDashboard() {
           value={formatCurrency(cashOnHand)}
           color={cashOnHand >= 0 ? 'success' : 'danger'}
         />
-        <SummaryCard icon={CreditCard} label="Total Utang Balance" value={formatCurrency(totalUtangBalance)} color="danger" />
+        <SummaryCard icon={CreditCard} label="Total Payables Balance" value={formatCurrency(totalPayablesBalance)} color="danger" />
       </div>
 
       <div className="flex flex-wrap gap-3">
@@ -163,7 +163,7 @@ export default function AccountingDashboard() {
         </Button>
         <Button as={Link} to="/admin/accounting/payables" variant="secondary">
           <CreditCard className="w-4 h-4" />
-          Record Utang Payment
+          Record Payable Payment
         </Button>
       </div>
 
@@ -181,7 +181,7 @@ export default function AccountingDashboard() {
         <Card className={payables.length > 0 ? 'border-danger/30 bg-danger/5' : ''}>
           <p className="text-xs font-medium text-text-muted uppercase tracking-wide flex items-center gap-1">
             {payables.length > 0 && <AlertCircle className="w-3.5 h-3.5 text-danger" />}
-            Unpaid / Partial Utang
+            Unpaid / Partial Payables
           </p>
           <p className="text-lg font-bold text-text-dark mt-1">{payables.length}</p>
           <Link to="/admin/accounting/payables" className="text-xs text-wine hover:text-wine-dark mt-1 inline-block">

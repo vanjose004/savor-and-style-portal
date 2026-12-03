@@ -48,6 +48,7 @@ export function splitBookingFormValues(values, { wasContractSigned = false } = {
   }
 
   const bookingFields = {
+    services: Array.isArray(values.services) && values.services.length > 0 ? values.services : ['catering'],
     event_type: values.event_type,
     event_date: values.event_date,
     event_time: values.event_time || null,

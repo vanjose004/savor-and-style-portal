@@ -33,12 +33,12 @@ export default function EditPayableModal({ payable, open, onClose, onSaved }) {
       return false
     }
 
-    showToast('Utang updated.')
+    showToast('Payable updated.')
     onSaved(data)
   }
 
   return (
-    <Modal open={open} onClose={onClose} title="Edit Utang">
+    <Modal open={open} onClose={onClose} title="Edit Payable">
       <PayableForm
         onSubmit={handleSubmit}
         submitting={submitting}

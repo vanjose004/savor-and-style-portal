@@ -51,7 +51,7 @@ function ByDateView() {
           <Spinner className="w-6 h-6" />
         </div>
       ) : logs.length === 0 ? (
-        <EmptyState icon={Search} title="Walang check-in" description="Walang naka-log in sa araw na ito." />
+        <EmptyState icon={Search} title="No check-ins" description="No one has checked in on this date yet." />
       ) : (
         <ul className="divide-y divide-gold/10">
           {logs.map((log) => (
@@ -60,7 +60,7 @@ function ByDateView() {
                 <p className="text-sm font-medium text-text-dark">{log.staff?.name ?? 'Unknown'}</p>
                 <p className="text-xs text-text-muted">
                   {log.location_type === 'home'
-                    ? 'Bahay/Home'
+                    ? 'Home Base'
                     : `${log.bookings?.venue ?? '—'} (${log.bookings?.booking_code ?? '—'})`}
                 </p>
               </div>
@@ -144,8 +144,8 @@ function ByEventView() {
       {!selected ? (
         <>
           <Input
-            label="Hanapin ang Booking"
-            placeholder="Pangalan ng client o booking code…"
+            label="Find Booking"
+            placeholder="Client name or booking code…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
@@ -185,8 +185,8 @@ function ByEventView() {
           ) : assignments.length === 0 ? (
             <EmptyState
               icon={Search}
-              title="Walang naka-assign na staff"
-              description="Mag-assign muna ng staff sa booking na ito."
+              title="No staff assigned"
+              description="Assign staff to this booking first."
             />
           ) : (
             <ul className="divide-y divide-gold/10">
@@ -206,7 +206,7 @@ function ByEventView() {
                       </div>
                     </div>
                     <span className={cn('text-xs', isCheckedIn ? 'text-success' : 'text-text-muted')}>
-                      {isCheckedIn ? 'Naka-check-in' : 'Wala pa'}
+                      {isCheckedIn ? 'Checked in' : 'Not yet'}
                     </span>
                   </li>
                 )

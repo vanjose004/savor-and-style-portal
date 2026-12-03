@@ -9,7 +9,7 @@ export default function PayableForm({
   onSubmit,
   submitting,
   defaultValues,
-  submitLabel = 'Add Utang',
+  submitLabel = 'Add Payable',
   draftKey = 'draft:payable-new',
 }) {
   const form = useForm({
@@ -51,7 +51,7 @@ export default function PayableForm({
 
       <Input
         label="Description"
-        placeholder="What is this utang for?"
+        placeholder="What is this payable for?"
         error={errors.description?.message}
         {...register('description', { required: 'Description is required' })}
       />

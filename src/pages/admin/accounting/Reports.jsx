@@ -19,6 +19,8 @@ import {
   EXPENSE_CATEGORY_LABELS,
   PAYABLE_STATUS_LABELS,
   PAYABLE_STATUS_COLORS,
+  SERVICE_TYPES,
+  SERVICE_TYPE_LABELS,
 } from '../../../lib/constants'
 
 const now = new Date()
@@ -30,6 +32,7 @@ export default function Reports() {
   const [transactions, setTransactions] = useState([])
   const [expenses, setExpenses] = useState([])
   const [payables, setPayables] = useState([])
+  const [monthBookings, setMonthBookings] = useState([])
   const [month, setMonth] = useState(now.getMonth())
   const [year, setYear] = useState(now.getFullYear())
 
@@ -39,21 +42,30 @@ export default function Reports() {
     async function load() {
       setLoading(true)
 
-      const [txRes, expRes, payRes] = await Promise.all([
+      const { start: monthStart, end: monthEnd } = getMonthBounds(new Date(year, month, 1))
+
+      const [txRes, expRes, payRes, bookingsRes] = await Promise.all([
         supabase.from('transactions').select('*'),
         supabase.from('expenses').select('*'),
         supabase.from('payables').select('*'),
+        supabase
+          .from('bookings')
+          .select('total_amount, services')
+          .gte('event_date', monthStart)
+          .lte('event_date', monthEnd)
+          .neq('status', 'cancelled'),
       ])
 
       if (cancelled) return
 
-      for (const res of [txRes, expRes, payRes]) {
+      for (const res of [txRes, expRes, payRes, bookingsRes]) {
         if (res.error) showToast(res.error.message, 'error')
       }
 
       setTransactions(txRes.data ?? [])
       setExpenses(expRes.data ?? [])
       setPayables(payRes.data ?? [])
+      setMonthBookings(bookingsRes.data ?? [])
       setLoading(false)
     }
 
@@ -62,7 +74,7 @@ export default function Reports() {
     return () => {
       cancelled = true
     }
-  }, [showToast])
+  }, [showToast, month, year])
 
   if (loading) {
     return (
@@ -89,6 +101,16 @@ export default function Reports() {
   }))
     .filter((c) => c.amount > 0)
     .sort((a, b) => b.amount - a.amount)
+
+  const serviceBreakdown = SERVICE_TYPES.map((type) => {
+    const matching = monthBookings.filter((b) => (b.services ?? ['catering']).includes(type))
+    return {
+      type,
+      label: SERVICE_TYPE_LABELS[type],
+      count: matching.length,
+      revenue: matching.reduce((sum, b) => sum + Number(b.total_amount), 0),
+    }
+  })
 
   const monthEntries = [
     ...monthTransactions.map((t) => ({
@@ -177,7 +199,7 @@ export default function Reports() {
     })
 
     doc.setFontSize(14)
-    doc.text('Utang / Payables Summary', 14, doc.lastAutoTable.finalY + 14)
+    doc.text('Payables Summary', 14, doc.lastAutoTable.finalY + 14)
     doc.setFontSize(10)
     doc.text(`Total Outstanding: ${formatCurrency(totalOutstanding)}`, 14, doc.lastAutoTable.finalY + 20)
     autoTable(doc, {
@@ -192,7 +214,7 @@ export default function Reports() {
             formatCurrency(p.balance),
             PAYABLE_STATUS_LABELS[p.status],
           ])
-        : [['—', 'No outstanding utang', '—', '—', '—', '—']],
+        : [['—', 'No outstanding payables', '—', '—', '—', '—']],
     })
 
     doc.save(`savor-and-style-report-${year}-${String(month + 1).padStart(2, '0')}.pdf`)
@@ -203,7 +225,7 @@ export default function Reports() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="font-heading text-2xl font-bold text-wine">Financial Reports</h1>
-          <p className="text-sm text-text-muted mt-1">Monthly summary, event profitability, and utang overview.</p>
+          <p className="text-sm text-text-muted mt-1">Monthly summary, event profitability, and payables overview.</p>
         </div>
         <div className="flex gap-2 print:hidden">
           <Button variant="secondary" onClick={handlePrint}>
@@ -279,6 +301,20 @@ export default function Reports() {
           )}
         </Card>
 
+        <Card title="Revenue by Service">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            {serviceBreakdown.map((service) => (
+              <div key={service.type} className="rounded-lg border border-gold/15 px-3 py-2.5">
+                <p className="text-xs font-medium text-text-muted uppercase tracking-wide">{service.label}</p>
+                <p className="text-base font-bold text-text-dark mt-0.5">{formatCurrency(service.revenue)}</p>
+                <p className="text-xs text-text-muted mt-0.5">
+                  {service.count} event{service.count === 1 ? '' : 's'}
+                </p>
+              </div>
+            ))}
+          </div>
+        </Card>
+
         <Card title="All Transactions">
           {monthEntries.length === 0 ? (
             <p className="text-sm text-text-muted">No income or expenses recorded this month.</p>
@@ -351,14 +387,14 @@ export default function Reports() {
       </div>
 
       <div className="space-y-4">
-        <h2 className="font-heading text-lg font-semibold text-wine">Utang Summary</h2>
+        <h2 className="font-heading text-lg font-semibold text-wine">Payables Summary</h2>
         <Card className="border-danger/20 bg-danger/5">
-          <p className="text-xs font-medium text-text-muted uppercase tracking-wide">Total Outstanding Utang</p>
+          <p className="text-xs font-medium text-text-muted uppercase tracking-wide">Total Outstanding Payables</p>
           <p className="text-2xl font-bold text-danger mt-1">{formatCurrency(totalOutstanding)}</p>
         </Card>
         <Card title="Creditors">
           {outstandingPayables.length === 0 ? (
-            <p className="text-sm text-text-muted">No outstanding utang.</p>
+            <p className="text-sm text-text-muted">No outstanding payables.</p>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-sm">

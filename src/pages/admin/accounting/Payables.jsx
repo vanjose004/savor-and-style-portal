@@ -75,12 +75,12 @@ export default function Payables() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="font-heading text-2xl font-bold text-wine">Utang / Payables</h1>
+          <h1 className="font-heading text-2xl font-bold text-wine">Payables</h1>
           <p className="text-sm text-text-muted mt-1">Money the business owes to suppliers and others.</p>
         </div>
         <Button as={Link} to="/admin/accounting/payables/new" variant="primary">
           <Plus className="w-4 h-4" />
-          Add Utang
+          Add Payable
         </Button>
       </div>
 
@@ -109,15 +109,15 @@ export default function Payables() {
       ) : sorted.length === 0 ? (
         <EmptyState
           icon={CreditCard}
-          title="No utang recorded"
+          title="No payables recorded"
           description={
-            statusFilter ? 'Try a different status filter.' : 'Add your first utang entry to start tracking what the business owes.'
+            statusFilter ? 'Try a different status filter.' : 'Add your first payable entry to start tracking what the business owes.'
           }
           action={
             !statusFilter && (
               <Button as={Link} to="/admin/accounting/payables/new" variant="primary">
                 <Plus className="w-4 h-4" />
-                Add Utang
+                Add Payable
               </Button>
             )
           }
@@ -141,7 +141,7 @@ export default function Payables() {
                         e.stopPropagation()
                         setEditTarget(p)
                       }}
-                      aria-label="Edit utang"
+                      aria-label="Edit payable"
                       className="text-text-muted hover:text-wine transition-colors"
                     >
                       <Pencil className="w-4 h-4" />

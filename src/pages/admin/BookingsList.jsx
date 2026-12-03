@@ -11,6 +11,7 @@ import {
   ChevronDown,
   ChevronsUpDown,
   X,
+  Tags,
 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useToast } from '../../hooks/useToast'
@@ -18,26 +19,32 @@ import Button from '../../components/ui/Button'
 import Input from '../../components/ui/Input'
 import Select from '../../components/ui/Select'
 import Modal from '../../components/ui/Modal'
+import Badge from '../../components/ui/Badge'
 import StatusBadge from '../../components/ui/StatusBadge'
 import Spinner from '../../components/ui/Spinner'
 import EmptyState from '../../components/ui/EmptyState'
-import { BOOKING_STATUSES, EVENT_TYPES } from '../../lib/constants'
-import { cn, formatCurrency, formatDate, formatTime, getPaymentProgress, getWeekBounds } from '../../lib/utils'
+import { BOOKING_STATUSES, EVENT_TYPES, SERVICE_TYPES, SERVICE_TYPE_LABELS } from '../../lib/constants'
+import { cn, formatCurrency, formatDate, formatTime, getPaymentProgress, getMonthBounds, getWeekBounds } from '../../lib/utils'
 
 const STATUS_OPTIONS = BOOKING_STATUSES.map((s) => ({ value: s, label: s.charAt(0).toUpperCase() + s.slice(1) }))
+const SERVICE_OPTIONS = SERVICE_TYPES.map((value) => ({ value, label: SERVICE_TYPE_LABELS[value] }))
+const SERVICE_BADGE_COLOR = { catering: 'wine', styling: 'gold', rentals: 'blue' }
 const COLUMNS_STORAGE_KEY = 'admin:bookings-table-columns'
+const MOBILE_DEFAULT_KEYS = ['client', 'event_date', 'pax', 'status', 'balance']
+
+function hasCatering(booking) {
+  return (booking.services ?? ['catering']).includes('catering')
+}
 
 function getConfirmedDishes(booking) {
   return (booking.booking_menu_items ?? []).filter((item) => item.status === 'confirmed').map((item) => item.dish_name)
 }
 
+// Client first, not Event Date — the mobile layout freezes this column
+// while the rest of the table scrolls horizontally underneath it, so it
+// needs to actually be the leftmost column, not just conceptually "the
+// important one."
 const COLUMNS = [
-  {
-    key: 'event_date',
-    label: 'Event Date',
-    value: (b) => b.event_date ?? '',
-    render: (b) => formatDate(b.event_date),
-  },
   {
     key: 'client',
     label: 'Client',
@@ -45,10 +52,31 @@ const COLUMNS = [
     render: (b) => b.clients?.name ?? '—',
   },
   {
+    key: 'event_date',
+    label: 'Event Date',
+    value: (b) => b.event_date ?? '',
+    render: (b) => formatDate(b.event_date),
+  },
+  {
     key: 'event_type',
-    label: 'Uri',
+    label: 'Type',
     value: (b) => b.event_type ?? '',
     render: (b) => b.event_type || '—',
+  },
+  {
+    key: 'services',
+    label: 'Services',
+    value: (b) => (b.services ?? ['catering']).length,
+    exportValue: (b) => (b.services ?? ['catering']).map((s) => SERVICE_TYPE_LABELS[s] ?? s).join(', '),
+    render: (b) => (
+      <div className="flex flex-wrap gap-1">
+        {(b.services ?? ['catering']).map((service) => (
+          <Badge key={service} color={SERVICE_BADGE_COLOR[service] ?? 'default'} className="text-[10px] px-1.5 py-0.5">
+            {SERVICE_TYPE_LABELS[service] ?? service}
+          </Badge>
+        ))}
+      </div>
+    ),
   },
   {
     key: 'pax',
@@ -67,7 +95,7 @@ const COLUMNS = [
     key: 'buffet_time',
     label: 'Buffet Ready',
     value: (b) => b.buffet_time ?? '',
-    render: (b) => (b.buffet_time ? formatTime(b.buffet_time) : '—'),
+    render: (b) => (hasCatering(b) && b.buffet_time ? formatTime(b.buffet_time) : '—'),
   },
   {
     key: 'event_motif',
@@ -85,8 +113,9 @@ const COLUMNS = [
     key: 'menu',
     label: 'Menu',
     value: (b) => getConfirmedDishes(b).length,
-    exportValue: (b) => getConfirmedDishes(b).join(', ') || 'No menu yet',
+    exportValue: (b) => (hasCatering(b) ? getConfirmedDishes(b).join(', ') || 'No menu yet' : 'N/A'),
     render: (b) => {
+      if (!hasCatering(b)) return <span className="text-text-muted">—</span>
       const dishes = getConfirmedDishes(b)
       if (dishes.length === 0) return <span className="italic text-text-muted">No menu yet</span>
       return <span title={dishes.join(', ')}>{dishes.join(', ')}</span>
@@ -108,7 +137,7 @@ const COLUMNS = [
   },
   {
     key: 'paid',
-    label: 'Bayad',
+    label: 'Paid',
     align: 'right',
     value: (b) => getPaymentProgress(b.total_amount, b.balance).paid,
     exportValue: (b) => getPaymentProgress(b.total_amount, b.balance).paid,
@@ -140,6 +169,7 @@ function loadVisibleColumns() {
   } catch {
     // ignore malformed/missing localStorage value — fall through to default
   }
+  if (typeof window !== 'undefined' && window.innerWidth < 640) return MOBILE_DEFAULT_KEYS
   return DEFAULT_VISIBLE_KEYS
 }
 
@@ -166,7 +196,7 @@ function ColumnToggle({ visibleKeys, onToggle }) {
           {COLUMNS.map((col) => (
             <label
               key={col.key}
-              className="flex items-center gap-2 px-2 py-1.5 rounded-lg text-sm text-text-dark hover:bg-cream cursor-pointer"
+              className="flex items-center gap-2 px-2 py-1.5 rounded-lg text-sm text-text-dark hover:bg-cream cursor-pointer min-h-11"
             >
               <input
                 type="checkbox"
@@ -183,12 +213,76 @@ function ColumnToggle({ visibleKeys, onToggle }) {
   )
 }
 
+function BulkEditServicesModal({ open, onClose, onApply, applying, count }) {
+  const [services, setServices] = useState([])
+
+  useEffect(() => {
+    if (open) setServices([])
+  }, [open])
+
+  const handleToggle = (type) => {
+    setServices((prev) => (prev.includes(type) ? prev.filter((t) => t !== type) : [...prev, type]))
+  }
+
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title="Bulk Edit Services"
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose} disabled={applying}>
+            Cancel
+          </Button>
+          <Button onClick={() => onApply(services)} disabled={services.length === 0 || applying}>
+            {applying ? 'Applying…' : `Apply to ${count} booking${count === 1 ? '' : 's'}`}
+          </Button>
+        </>
+      }
+    >
+      <p className="text-sm text-text-muted mb-3">
+        This replaces the services on all selected bookings with the ones checked below.
+      </p>
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+        {SERVICE_TYPES.map((type) => (
+          <label key={type} className="flex items-center gap-2 text-sm font-medium text-text-dark min-h-11">
+            <input
+              type="checkbox"
+              className="rounded border-gold/40 text-wine focus:ring-2 focus:ring-wine/30"
+              checked={services.includes(type)}
+              onChange={() => handleToggle(type)}
+            />
+            {SERVICE_TYPE_LABELS[type]}
+          </label>
+        ))}
+      </div>
+    </Modal>
+  )
+}
+
 const SAVED_VIEWS = [
-  { key: 'thisWeek', label: 'Ngayong Linggo' },
-  { key: 'hasBalance', label: 'May Balance Pa' },
-  { key: 'noMenu', label: 'Walang Menu Pa' },
-  { key: 'noCaptain', label: 'Walang Captain Pa' },
+  { key: 'today', label: 'Today' },
+  { key: 'thisWeek', label: 'This Week' },
+  { key: 'thisMonth', label: 'This Month' },
+  { key: 'next30', label: 'Next 30 Days' },
+  { key: 'hasBalance', label: 'With Balance' },
+  { key: 'noMenu', label: 'Needs Menu' },
+  { key: 'noCaptain', label: 'Needs Captain' },
+  { key: 'past', label: 'Past' },
 ]
+
+function getSavedViewDateRange(view) {
+  const todayStr = new Date().toISOString().slice(0, 10)
+  if (view === 'today') return { start: todayStr, end: todayStr }
+  if (view === 'thisWeek') return getWeekBounds()
+  if (view === 'thisMonth') return getMonthBounds()
+  if (view === 'next30') {
+    const end = new Date()
+    end.setDate(end.getDate() + 30)
+    return { start: todayStr, end: end.toISOString().slice(0, 10) }
+  }
+  return null
+}
 
 export default function BookingsList() {
   const { showToast } = useToast()
@@ -197,10 +291,13 @@ export default function BookingsList() {
   const [loading, setLoading] = useState(true)
   const [searchInput, setSearchInput] = useState('')
   const [search, setSearch] = useState('')
-  const [filters, setFilters] = useState({ status: '', eventType: '', dateFrom: '', dateTo: '' })
+  const [filters, setFilters] = useState({ status: '', eventType: '', service: '', dateFrom: '', dateTo: '' })
   const [activeView, setActiveView] = useState(null)
   const [sort, setSort] = useState({ key: 'event_date', dir: 'asc' })
   const [visibleKeys, setVisibleKeys] = useState(loadVisibleColumns)
+  const [selectedIds, setSelectedIds] = useState(() => new Set())
+  const [bulkEditOpen, setBulkEditOpen] = useState(false)
+  const [bulkApplying, setBulkApplying] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState(null)
   const [deleting, setDeleting] = useState(false)
 
@@ -218,7 +315,7 @@ export default function BookingsList() {
     const { data, error } = await supabase
       .from('bookings')
       .select(
-        'id, booking_code, event_date, event_time, buffet_time, event_type, event_motif, venue, pax, status, total_amount, balance, captain_id, captain:staff(name), clients(name), booking_menu_items(dish_name, status)'
+        'id, booking_code, event_date, event_time, buffet_time, event_type, event_motif, venue, pax, status, services, total_amount, balance, captain_id, captain:staff(name), clients(name), booking_menu_items(dish_name, status)'
       )
       .order('event_date', { ascending: false })
 
@@ -247,20 +344,22 @@ export default function BookingsList() {
 
   const handleClearFilters = () => {
     setSearchInput('')
-    setFilters({ status: '', eventType: '', dateFrom: '', dateTo: '' })
+    setFilters({ status: '', eventType: '', service: '', dateFrom: '', dateTo: '' })
     setActiveView(null)
   }
 
   const hasActiveFilters = Boolean(
-    search || filters.status || filters.eventType || filters.dateFrom || filters.dateTo || activeView
+    search || filters.status || filters.eventType || filters.service || filters.dateFrom || filters.dateTo || activeView
   )
 
   const filteredRows = useMemo(() => {
-    const weekRange = activeView === 'thisWeek' ? getWeekBounds() : null
+    const viewRange = getSavedViewDateRange(activeView)
+    const todayStr = new Date().toISOString().slice(0, 10)
 
     return bookings.filter((b) => {
       if (filters.status && b.status !== filters.status) return false
       if (filters.eventType && b.event_type !== filters.eventType) return false
+      if (filters.service && !(b.services ?? ['catering']).includes(filters.service)) return false
       if (filters.dateFrom && b.event_date < filters.dateFrom) return false
       if (filters.dateTo && b.event_date > filters.dateTo) return false
 
@@ -270,9 +369,10 @@ export default function BookingsList() {
       }
 
       if (activeView === 'hasBalance' && !(Number(b.balance) > 0)) return false
-      if (activeView === 'noMenu' && getConfirmedDishes(b).length > 0) return false
+      if (activeView === 'noMenu' && (!hasCatering(b) || getConfirmedDishes(b).length > 0)) return false
       if (activeView === 'noCaptain' && b.captain_id) return false
-      if (weekRange && (b.event_date < weekRange.start || b.event_date > weekRange.end)) return false
+      if (activeView === 'past' && b.event_date >= todayStr) return false
+      if (viewRange && (b.event_date < viewRange.start || b.event_date > viewRange.end)) return false
 
       return true
     })
@@ -305,6 +405,37 @@ export default function BookingsList() {
     const workbook = XLSX.utils.book_new()
     XLSX.utils.book_append_sheet(workbook, worksheet, 'Bookings')
     XLSX.writeFile(workbook, `bookings-${new Date().toISOString().slice(0, 10)}.xlsx`)
+  }
+
+  const allSelected = sortedRows.length > 0 && sortedRows.every((b) => selectedIds.has(b.id))
+
+  const handleToggleSelectAll = () => {
+    setSelectedIds(allSelected ? new Set() : new Set(sortedRows.map((b) => b.id)))
+  }
+
+  const handleToggleSelectRow = (id) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
+
+  const handleBulkApplyServices = async (services) => {
+    setBulkApplying(true)
+    const { error } = await supabase.from('bookings').update({ services }).in('id', Array.from(selectedIds))
+    setBulkApplying(false)
+
+    if (error) {
+      showToast(error.message, 'error')
+      return
+    }
+
+    showToast(`Services updated for ${selectedIds.size} booking${selectedIds.size === 1 ? '' : 's'}.`)
+    setBulkEditOpen(false)
+    setSelectedIds(new Set())
+    load()
   }
 
   const handleDelete = async () => {
@@ -344,14 +475,31 @@ export default function BookingsList() {
         </div>
       </div>
 
-      <div className="flex flex-wrap gap-2">
+      {selectedIds.size > 0 && (
+        <div className="flex items-center justify-between gap-3 rounded-xl border border-wine/30 bg-wine/5 px-4 py-2.5">
+          <p className="text-sm text-wine font-medium">
+            {selectedIds.size} selected
+          </p>
+          <div className="flex items-center gap-2">
+            <Button size="sm" variant="secondary" onClick={() => setBulkEditOpen(true)}>
+              <Tags className="w-4 h-4" />
+              Bulk Edit Services
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => setSelectedIds(new Set())}>
+              Clear
+            </Button>
+          </div>
+        </div>
+      )}
+
+      <div className="flex flex-wrap gap-2 overflow-x-auto">
         {SAVED_VIEWS.map((view) => (
           <button
             key={view.key}
             type="button"
             onClick={() => handleToggleView(view.key)}
             className={cn(
-              'px-3 py-1.5 rounded-full text-sm font-medium border transition-colors whitespace-nowrap',
+              'shrink-0 min-h-11 px-3 rounded-full text-sm font-medium border transition-colors whitespace-nowrap',
               activeView === view.key ? 'text-white border-wine' : 'text-text-muted border-gold/30 hover:border-wine/40'
             )}
             style={activeView === view.key ? { backgroundColor: '#6B1A1A' } : undefined}
@@ -377,11 +525,18 @@ export default function BookingsList() {
           onChange={(e) => setFilters((prev) => ({ ...prev, status: e.target.value }))}
         />
         <Select
-          label="Uri"
+          label="Type"
           placeholder="All event types"
           options={EVENT_TYPES}
           value={filters.eventType}
           onChange={(e) => setFilters((prev) => ({ ...prev, eventType: e.target.value }))}
+        />
+        <Select
+          label="Service"
+          placeholder="All services"
+          options={SERVICE_OPTIONS}
+          value={filters.service}
+          onChange={(e) => setFilters((prev) => ({ ...prev, service: e.target.value }))}
         />
         <Input
           type="date"
@@ -427,15 +582,25 @@ export default function BookingsList() {
       ) : (
         <div className="bg-warm-white rounded-xl border border-gold/20 shadow-sm overflow-auto max-h-[calc(100vh-22rem)]">
           <table className="w-full text-sm border-collapse">
-            <thead className="sticky top-0 z-10 bg-cream">
+            <thead className="sticky top-0 z-20 bg-cream">
               <tr>
+                <th className="w-11 px-3 py-2.5 border-b border-gold/20 sticky left-0 z-30 bg-cream">
+                  <input
+                    type="checkbox"
+                    className="rounded border-gold/40 text-wine focus:ring-2 focus:ring-wine/30"
+                    checked={allSelected}
+                    onChange={handleToggleSelectAll}
+                    aria-label="Select all bookings"
+                  />
+                </th>
                 {visibleColumns.map((col) => (
                   <th
                     key={col.key}
                     onClick={() => handleSort(col.key)}
                     className={cn(
                       'px-3 py-2.5 font-medium text-text-dark whitespace-nowrap cursor-pointer select-none border-b border-gold/20',
-                      col.align === 'right' ? 'text-right' : 'text-left'
+                      col.align === 'right' ? 'text-right' : 'text-left',
+                      col.key === 'client' && 'sticky left-11 z-20 bg-cream'
                     )}
                   >
                     <span className={cn('inline-flex items-center gap-1', col.align === 'right' && 'flex-row-reverse')}>
@@ -456,45 +621,73 @@ export default function BookingsList() {
               </tr>
             </thead>
             <tbody className="divide-y divide-gold/10">
-              {sortedRows.map((booking) => (
-                <tr
-                  key={booking.id}
-                  onClick={() => openBookingDrawer?.(booking.id)}
-                  className="cursor-pointer hover:bg-cream/50 transition-colors"
-                >
-                  {visibleColumns.map((col) => (
+              {sortedRows.map((booking) => {
+                const isSelected = selectedIds.has(booking.id)
+                return (
+                  <tr
+                    key={booking.id}
+                    onClick={() => openBookingDrawer?.(booking.id)}
+                    className={cn('group cursor-pointer hover:bg-cream/50 transition-colors', isSelected && 'bg-wine/5')}
+                  >
                     <td
-                      key={col.key}
                       className={cn(
-                        'px-3 py-2.5 text-text-dark whitespace-nowrap max-w-[220px] truncate',
-                        col.align === 'right' ? 'text-right' : 'text-left'
+                        'w-11 px-3 py-2.5 sticky left-0 z-10 bg-warm-white group-hover:bg-cream/50',
+                        isSelected && 'bg-wine/5'
                       )}
+                      onClick={(e) => e.stopPropagation()}
                     >
-                      {col.render(booking)}
+                      <input
+                        type="checkbox"
+                        className="rounded border-gold/40 text-wine focus:ring-2 focus:ring-wine/30"
+                        checked={isSelected}
+                        onChange={() => handleToggleSelectRow(booking.id)}
+                        aria-label={`Select booking for ${booking.clients?.name ?? 'client'}`}
+                      />
                     </td>
-                  ))}
-                  <td className="px-3 py-2.5 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
-                    <div className="flex items-center gap-1 justify-end">
-                      <Button as={Link} to={`/admin/bookings/${booking.id}/edit`} variant="ghost" size="sm" aria-label="Edit booking">
-                        <Pencil className="w-4 h-4" />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="text-danger hover:bg-danger/10"
-                        aria-label="Delete booking"
-                        onClick={() => setDeleteTarget(booking)}
+                    {visibleColumns.map((col) => (
+                      <td
+                        key={col.key}
+                        className={cn(
+                          'px-3 py-2.5 text-text-dark whitespace-nowrap max-w-[220px] truncate',
+                          col.align === 'right' ? 'text-right' : 'text-left',
+                          col.key === 'client' &&
+                            cn('sticky left-11 z-10 bg-warm-white group-hover:bg-cream/50', isSelected && 'bg-wine/5')
+                        )}
                       >
-                        <Trash2 className="w-4 h-4" />
-                      </Button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
+                        {col.render(booking)}
+                      </td>
+                    ))}
+                    <td className="px-3 py-2.5 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                      <div className="flex items-center gap-1 justify-end">
+                        <Button as={Link} to={`/admin/bookings/${booking.id}/edit`} variant="ghost" size="sm" aria-label="Edit booking">
+                          <Pencil className="w-4 h-4" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="text-danger hover:bg-danger/10"
+                          aria-label="Delete booking"
+                          onClick={() => setDeleteTarget(booking)}
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </Button>
+                      </div>
+                    </td>
+                  </tr>
+                )
+              })}
             </tbody>
           </table>
         </div>
       )}
+
+      <BulkEditServicesModal
+        open={bulkEditOpen}
+        onClose={() => setBulkEditOpen(false)}
+        onApply={handleBulkApplyServices}
+        applying={bulkApplying}
+        count={selectedIds.size}
+      />
 
       <Modal
         open={!!deleteTarget}

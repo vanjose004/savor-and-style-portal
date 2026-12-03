@@ -85,6 +85,7 @@ export default function BookingEdit() {
     phone: booking.clients?.phone ?? '',
     email: booking.clients?.email ?? '',
     address: booking.clients?.address ?? '',
+    services: booking.services ?? ['catering'],
     event_type: booking.event_type,
     event_date: booking.event_date,
     event_time: booking.event_time ? booking.event_time.slice(0, 5) : '',

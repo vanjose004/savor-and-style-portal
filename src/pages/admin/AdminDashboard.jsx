@@ -10,6 +10,7 @@ import Badge from '../../components/ui/Badge'
 import Spinner from '../../components/ui/Spinner'
 import EmptyState from '../../components/ui/EmptyState'
 import { cn, formatCurrency, formatDate, formatTime, getMonthBounds, getWeekBounds } from '../../lib/utils'
+import { SERVICE_TYPES, SERVICE_TYPE_LABELS } from '../../lib/constants'
 
 const PERIOD_FILTERS = [
   { key: 'today', label: 'Today' },
@@ -33,13 +34,29 @@ function getPeriodBounds(period) {
   return getMonthBounds()
 }
 
+function hasCatering(booking) {
+  return (booking.services ?? ['catering']).includes('catering')
+}
+
 function getActionReasons(booking, balanceDueCutoff) {
   const reasons = []
   const hasConfirmedMenu = (booking.booking_menu_items ?? []).some((item) => item.status === 'confirmed')
-  if (!hasConfirmedMenu) reasons.push('Walang menu pa')
-  if (!booking.captain_id) reasons.push('Walang captain pa')
-  if (Number(booking.balance) > 0 && booking.event_date <= balanceDueCutoff) reasons.push('May balance na due')
+  if (hasCatering(booking) && !hasConfirmedMenu) reasons.push('No menu yet')
+  if (!booking.captain_id) reasons.push('No captain')
+  if (Number(booking.balance) > 0 && booking.event_date <= balanceDueCutoff) reasons.push('Balance due')
   return reasons
+}
+
+function getServiceBreakdown(bookings) {
+  return SERVICE_TYPES.map((type) => {
+    const matching = bookings.filter((b) => (b.services ?? ['catering']).includes(type))
+    return {
+      type,
+      label: SERVICE_TYPE_LABELS[type],
+      count: matching.length,
+      revenue: matching.reduce((sum, b) => sum + Number(b.total_amount), 0),
+    }
+  })
 }
 
 export default function AdminDashboard() {
@@ -48,6 +65,7 @@ export default function AdminDashboard() {
   const [period, setPeriod] = useState('month')
   const [loading, setLoading] = useState(true)
   const [kpis, setKpis] = useState({ revenue: 0, collected: 0, pendingBalance: 0, eventCount: 0 })
+  const [serviceBreakdown, setServiceBreakdown] = useState([])
   const [actionItems, setActionItems] = useState([])
   const [thisWeekEvents, setThisWeekEvents] = useState([])
   const [refreshKey, setRefreshKey] = useState(0)
@@ -79,13 +97,18 @@ export default function AdminDashboard() {
       const weekBounds = getWeekBounds()
 
       const [revenueRes, collectedRes, pendingBalanceRes, eventCountRes, actionRes, thisWeekRes] = await Promise.all([
-        supabase.from('bookings').select('total_amount').gte('event_date', start).lte('event_date', end).neq('status', 'cancelled'),
+        supabase
+          .from('bookings')
+          .select('total_amount, services')
+          .gte('event_date', start)
+          .lte('event_date', end)
+          .neq('status', 'cancelled'),
         supabase.from('payments').select('amount').gte('paid_at', `${start}T00:00:00`).lte('paid_at', `${end}T23:59:59`),
         supabase.from('bookings').select('balance').gte('event_date', start).lte('event_date', end).gt('balance', 0).neq('status', 'cancelled'),
         supabase.from('bookings').select('*', { count: 'exact', head: true }).gte('event_date', start).lte('event_date', end).neq('status', 'cancelled'),
         supabase
           .from('bookings')
-          .select('id, booking_code, event_date, pax, balance, captain_id, clients(name), booking_menu_items(status)')
+          .select('id, booking_code, event_date, pax, balance, captain_id, services, clients(name), booking_menu_items(status)')
           .gte('event_date', toDateString(today))
           .lte('event_date', toDateString(horizon))
           .neq('status', 'cancelled')
@@ -117,6 +140,8 @@ export default function AdminDashboard() {
         pendingBalance: (pendingBalanceRes.data ?? []).reduce((sum, b) => sum + Number(b.balance), 0),
         eventCount: eventCountRes.count ?? 0,
       })
+
+      setServiceBreakdown(getServiceBreakdown(revenueRes.data ?? []))
 
       const balanceDueCutoffStr = toDateString(balanceDueCutoff)
       setActionItems(
@@ -158,14 +183,14 @@ export default function AdminDashboard() {
           <h1 className="font-heading text-2xl font-bold text-wine">Dashboard</h1>
           <p className="text-sm text-text-muted mt-1">Overview of bookings and payments.</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex gap-2 overflow-x-auto">
           {PERIOD_FILTERS.map((p) => (
             <button
               key={p.key}
               type="button"
               onClick={() => setPeriod(p.key)}
               className={cn(
-                'px-3 py-1.5 rounded-full text-sm font-medium border transition-colors whitespace-nowrap',
+                'shrink-0 min-h-11 px-3 rounded-full text-sm font-medium border transition-colors whitespace-nowrap',
                 period === p.key ? 'text-white border-wine' : 'text-text-muted border-gold/30 hover:border-wine/40'
               )}
               style={period === p.key ? { backgroundColor: '#6B1A1A' } : undefined}
@@ -177,19 +202,33 @@ export default function AdminDashboard() {
       </div>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        <StatCard icon={TrendingUp} label={`Kita (${periodLabel})`} value={formatCurrency(kpis.revenue)} />
-        <StatCard icon={Banknote} label={`Nakolekta (${periodLabel})`} value={formatCurrency(kpis.collected)} />
+        <StatCard icon={TrendingUp} label={`Revenue (${periodLabel})`} value={formatCurrency(kpis.revenue)} />
+        <StatCard icon={Banknote} label={`Collected (${periodLabel})`} value={formatCurrency(kpis.collected)} />
         <StatCard icon={AlertCircle} label={`Pending Balance (${periodLabel})`} value={formatCurrency(kpis.pendingBalance)} />
         <StatCard icon={CalendarClock} label={`Events (${periodLabel})`} value={kpis.eventCount} />
       </div>
 
+      <Card title={`By Service (${periodLabel})`}>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          {serviceBreakdown.map((service) => (
+            <div key={service.type} className="rounded-lg border border-gold/15 px-3 py-2.5">
+              <p className="text-xs font-medium text-text-muted uppercase tracking-wide">{service.label}</p>
+              <p className="text-base font-bold text-text-dark mt-0.5">{formatCurrency(service.revenue)}</p>
+              <p className="text-xs text-text-muted mt-0.5">
+                {service.count} event{service.count === 1 ? '' : 's'}
+              </p>
+            </div>
+          ))}
+        </div>
+      </Card>
+
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <Card title="Kailangan ng Aksyon">
+        <Card title="Needs Attention">
           {actionItems.length === 0 ? (
             <EmptyState
               icon={ClipboardList}
-              title="Wala pang kailangang aksyon"
-              description={`Lahat ng events sa susunod na ${ACTION_HORIZON_DAYS} araw ay may menu, captain, at updated na balance.`}
+              title="Nothing needs attention"
+              description={`Every event in the next ${ACTION_HORIZON_DAYS} days has a menu (where needed), a captain, and an up-to-date balance.`}
             />
           ) : (
             <ul className="divide-y divide-gold/10">
@@ -222,11 +261,11 @@ export default function AdminDashboard() {
           )}
         </Card>
 
-        <Card title="Events Ngayong Linggo">
+        <Card title="This Week's Events">
           {thisWeekEvents.length === 0 ? (
             <EmptyState
               icon={CalendarDays}
-              title="Walang events this week"
+              title="No events this week"
               description="Bookings with an event date this week will appear here."
             />
           ) : (

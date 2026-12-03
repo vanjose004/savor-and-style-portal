@@ -48,6 +48,14 @@ export const KIDS_MENU_ITEM_CATEGORIES = {
 
 export const BOOKING_STATUSES = ['pending', 'confirmed', 'completed', 'cancelled']
 
+export const SERVICE_TYPES = ['catering', 'styling', 'rentals']
+
+export const SERVICE_TYPE_LABELS = {
+  catering: 'Catering',
+  styling: 'Event Styling',
+  rentals: 'Rentals',
+}
+
 export const MENU_CATEGORIES = [
   'Pork',
   'Chicken',
@@ -500,7 +508,7 @@ export const EXPENSE_CATEGORY_LABELS = {
   transportation: 'Transportation / Fuel',
   bills_utilities: 'Bills / Utilities',
   equipment: 'Equipment',
-  utang_payment: 'Utang Payment',
+  utang_payment: 'Payable Payment',
   marketing_ads: 'Marketing / Ads',
   owner_salary: "Owner's Salary / Draw",
   chef_salary: 'Chef / Partner Salary',

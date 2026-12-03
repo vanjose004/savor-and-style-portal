@@ -1,92 +1,17 @@
 import { useEffect, useState } from 'react'
-import { useForm } from 'react-hook-form'
 import { Banknote, FileDown, Receipt, Trash2 } from 'lucide-react'
 import { supabase } from '../../../lib/supabase'
 import { useToast } from '../../../hooks/useToast'
-import { useFormDraft } from '../../../hooks/useFormDraft'
 import Card from '../../ui/Card'
 import Button from '../../ui/Button'
-import Input from '../../ui/Input'
-import Select from '../../ui/Select'
-import Textarea from '../../ui/Textarea'
 import Modal from '../../ui/Modal'
 import Spinner from '../../ui/Spinner'
 import EmptyState from '../../ui/EmptyState'
 import PaymentProgressBar from '../../ui/PaymentProgressBar'
+import RecordPaymentModal from './RecordPaymentModal'
 import { formatCurrency, formatDateTime, getPaymentProgress } from '../../../lib/utils'
-import { PAYMENT_TYPES, PAYMENT_METHODS, PAYMENT_TYPE_LABELS } from '../../../lib/constants'
+import { PAYMENT_TYPE_LABELS } from '../../../lib/constants'
 import { generateAcknowledgementReceiptPDF } from '../../../lib/pdf'
-
-const PAYMENT_TYPE_OPTIONS = PAYMENT_TYPES.map((value) => ({ value, label: PAYMENT_TYPE_LABELS[value] }))
-
-const EMPTY_PAYMENT_FORM = {
-  amount: '',
-  payment_type: PAYMENT_TYPES[0],
-  payment_method: PAYMENT_METHODS[0],
-  reference_number: '',
-  notes: '',
-}
-
-function RecordPaymentModal({ open, onClose, onSave, saving, bookingId }) {
-  const form = useForm({ defaultValues: EMPTY_PAYMENT_FORM })
-  const {
-    register,
-    handleSubmit,
-    reset,
-    formState: { errors },
-  } = form
-
-  const { restoreDraft, clearDraft } = useFormDraft(form, `draft:payment-${bookingId}`)
-
-  useEffect(() => {
-    if (!open) return
-    reset(EMPTY_PAYMENT_FORM)
-    restoreDraft()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, reset])
-
-  const handleFormSubmit = handleSubmit(async (values) => {
-    const result = await onSave(values)
-    if (result !== false) clearDraft()
-  })
-
-  return (
-    <Modal
-      open={open}
-      onClose={onClose}
-      title="Record Payment"
-      footer={
-        <>
-          <Button variant="secondary" onClick={onClose} disabled={saving}>
-            Cancel
-          </Button>
-          <Button onClick={handleFormSubmit} disabled={saving}>
-            {saving ? 'Saving…' : 'Record Payment'}
-          </Button>
-        </>
-      }
-    >
-      <form className="space-y-4" onSubmit={handleFormSubmit}>
-        <Input
-          label="Amount (₱)"
-          type="number"
-          min="0.01"
-          step="0.01"
-          error={errors.amount?.message}
-          {...register('amount', {
-            required: 'Amount is required',
-            valueAsNumber: true,
-            min: { value: 0.01, message: 'Must be greater than 0' },
-          })}
-        />
-        <Select label="Payment Type" options={PAYMENT_TYPE_OPTIONS} {...register('payment_type', { required: true })} />
-        <Select label="Payment Method" options={PAYMENT_METHODS} {...register('payment_method', { required: true })} />
-        <Input label="Reference Number" {...register('reference_number')} />
-        <Textarea label="Notes" {...register('notes')} />
-      </form>
-    </Modal>
-  )
-}
 
 export default function PaymentSection({ booking, onChange }) {
   const { showToast } = useToast()

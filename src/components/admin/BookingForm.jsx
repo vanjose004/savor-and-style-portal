@@ -15,6 +15,8 @@ import {
   LECHON_CHOPPING_FEE,
   KIDS_EVENT_TYPES,
   DEFAULT_KIDS_MENU,
+  SERVICE_TYPES,
+  SERVICE_TYPE_LABELS,
 } from '../../lib/constants'
 
 const STATUS_OPTIONS = BOOKING_STATUSES.map((s) => ({
@@ -31,6 +33,7 @@ export default function BookingForm({ defaultValues, onSubmit, submitting, submi
       phone: '',
       email: '',
       address: '',
+      services: ['catering'],
       event_type: EVENT_TYPES[0],
       event_date: '',
       event_time: '',
@@ -71,6 +74,8 @@ export default function BookingForm({ defaultValues, onSubmit, submitting, submi
 
   const eventType = useWatch({ control, name: 'event_type' })
   const showKidsFields = KIDS_EVENT_TYPES.includes(eventType)
+  const services = useWatch({ control, name: 'services' })
+  const hasCatering = Array.isArray(services) && services.includes('catering')
 
   const handleFormSubmit = handleSubmit(async (values) => {
     const result = await onSubmit(values)
@@ -90,6 +95,23 @@ export default function BookingForm({ defaultValues, onSubmit, submitting, submi
           <Input label="Email" type="email" {...register('email')} />
           <Input label="Address" {...register('address')} />
         </div>
+      </Card>
+
+      <Card title="Services">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          {SERVICE_TYPES.map((type) => (
+            <label key={type} className="flex items-center gap-2 text-sm font-medium text-text-dark min-h-11">
+              <input
+                type="checkbox"
+                className={CHECKBOX_CLASS}
+                value={type}
+                {...register('services', { validate: (value) => (value?.length ?? 0) > 0 || 'Select at least one service' })}
+              />
+              {SERVICE_TYPE_LABELS[type]}
+            </label>
+          ))}
+        </div>
+        {errors.services && <p className="text-xs text-danger mt-2">{errors.services.message}</p>}
       </Card>
 
       <Card title="Event Details">
@@ -174,10 +196,12 @@ export default function BookingForm({ defaultValues, onSubmit, submitting, submi
             <input type="checkbox" className={CHECKBOX_CLASS} {...register('lechon_chopping')} />
             Client Has Lechon (adds ₱{LECHON_CHOPPING_FEE} chopping fee note)
           </label>
-          <label className="flex items-center gap-2 text-sm font-medium text-text-dark pb-2">
-            <input type="checkbox" className={CHECKBOX_CLASS} {...register('menu_confirmed')} />
-            Menu Confirmed
-          </label>
+          {hasCatering && (
+            <label className="flex items-center gap-2 text-sm font-medium text-text-dark pb-2">
+              <input type="checkbox" className={CHECKBOX_CLASS} {...register('menu_confirmed')} />
+              Menu Confirmed
+            </label>
+          )}
         </div>
       </Card>
 

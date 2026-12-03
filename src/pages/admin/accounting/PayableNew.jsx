@@ -29,7 +29,7 @@ export default function PayableNew() {
       return false
     }
 
-    showToast('Utang added.')
+    showToast('Payable added.')
     navigate('/admin/accounting/payables')
   }
 
@@ -41,9 +41,9 @@ export default function PayableNew() {
           className="inline-flex items-center gap-1 text-sm text-wine hover:text-wine-dark mb-2"
         >
           <ArrowLeft className="w-4 h-4" />
-          Back to Utang
+          Back to Payables
         </Link>
-        <h1 className="font-heading text-2xl font-bold text-wine">Add Utang</h1>
+        <h1 className="font-heading text-2xl font-bold text-wine">Add Payable</h1>
         <p className="text-sm text-text-muted mt-1">Record money the business owes to someone.</p>
       </div>
       <Card>

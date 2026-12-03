@@ -12,6 +12,7 @@ import Modal from '../../ui/Modal'
 import { formatDate, formatTime, formatCurrency } from '../../../lib/utils'
 import { LECHON_NOTE, KIDS_EVENT_TYPES } from '../../../lib/constants'
 import { calculateBookingQuote } from '../../../lib/bookings'
+import ServicesCard from './ServicesCard'
 import MenuSection from './MenuSection'
 import FreebiesSection from './FreebiesSection'
 import PaymentSection from './PaymentSection'
@@ -72,6 +73,7 @@ export default function BookingDetailContent({ bookingId, variant = 'page', onCl
   }
 
   const quote = calculateBookingQuote(booking)
+  const hasCatering = (booking.services ?? ['catering']).includes('catering')
 
   const handleDelete = async () => {
     setDeleting(true)
@@ -99,6 +101,8 @@ export default function BookingDetailContent({ bookingId, variant = 'page', onCl
           <Field label="Address" value={booking.clients?.address || '—'} />
         </dl>
       </Card>
+
+      <ServicesCard booking={booking} onChange={loadBooking} />
 
       <Card title="Event Details">
         <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3 text-sm">
@@ -196,7 +200,9 @@ export default function BookingDetailContent({ bookingId, variant = 'page', onCl
         </dl>
       </Card>
 
-      <MenuSection bookingId={booking.id} menuConfirmed={booking.menu_confirmed} onChange={loadBooking} />
+      {hasCatering && (
+        <MenuSection bookingId={booking.id} menuConfirmed={booking.menu_confirmed} onChange={loadBooking} />
+      )}
       <FreebiesSection booking={booking} onChange={loadBooking} />
       <PaymentSection booking={booking} onChange={loadBooking} />
       <ContractSection booking={booking} onChange={loadBooking} />
@@ -210,7 +216,7 @@ export default function BookingDetailContent({ bookingId, variant = 'page', onCl
       <ClientPortalCard booking={booking} />
       <WeddingPortalCard booking={booking} />
       <EventCheckinQRCard booking={booking} />
-      <EventLogisticsCard booking={booking} onChange={loadBooking} />
+      <EventLogisticsCard booking={booking} hasCatering={hasCatering} onChange={loadBooking} />
       <StaffAssignmentsSection bookingId={booking.id} />
       <ChecklistSection bookingId={booking.id} />
       <InternalNotesCard booking={booking} onChange={loadBooking} />

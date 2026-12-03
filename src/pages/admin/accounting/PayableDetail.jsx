@@ -112,11 +112,11 @@ export default function PayableDetail() {
     return (
       <EmptyState
         icon={FileText}
-        title="Utang not found"
-        description="This utang entry may have been deleted."
+        title="Payable not found"
+        description="This payable entry may have been deleted."
         action={
           <Button as={Link} to="/admin/accounting/payables" variant="primary">
-            Back to Utang
+            Back to Payables
           </Button>
         }
       />
@@ -131,7 +131,7 @@ export default function PayableDetail() {
           className="inline-flex items-center gap-1 text-sm text-wine hover:text-wine-dark mb-2"
         >
           <ArrowLeft className="w-4 h-4" />
-          Back to Utang
+          Back to Payables
         </Link>
         <div className="flex items-start justify-between gap-4">
           <div>
