@@ -6,7 +6,7 @@
 -- distinct from event_time (when guests arrive) for kitchen/service prep.
 
 alter table bookings
-  add column captain_id uuid references staff(id) on delete set null,
-  add column buffet_time time;
+  add column if not exists captain_id uuid references staff(id) on delete set null,
+  add column if not exists buffet_time time;
 
-create index idx_bookings_captain_id on bookings (captain_id);
+create index if not exists idx_bookings_captain_id on bookings (captain_id);

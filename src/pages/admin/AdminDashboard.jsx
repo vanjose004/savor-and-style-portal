@@ -9,6 +9,7 @@ import StatusBadge from '../../components/ui/StatusBadge'
 import Badge from '../../components/ui/Badge'
 import Spinner from '../../components/ui/Spinner'
 import EmptyState from '../../components/ui/EmptyState'
+import ErrorBanner from '../../components/ui/ErrorBanner'
 import { cn, formatCurrency, formatDate, formatTime, getMonthBounds, getWeekBounds } from '../../lib/utils'
 import { SERVICE_TYPES, SERVICE_TYPE_LABELS } from '../../lib/constants'
 
@@ -64,6 +65,7 @@ export default function AdminDashboard() {
   const { openBookingDrawer } = useOutletContext() ?? {}
   const [period, setPeriod] = useState('month')
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState(null)
   const [kpis, setKpis] = useState({ revenue: 0, collected: 0, pendingBalance: 0, eventCount: 0 })
   const [serviceBreakdown, setServiceBreakdown] = useState([])
   const [actionItems, setActionItems] = useState([])
@@ -87,6 +89,7 @@ export default function AdminDashboard() {
 
     async function load() {
       setLoading(true)
+      setLoadError(null)
 
       const { start, end } = getPeriodBounds(period)
       const today = new Date()
@@ -130,6 +133,7 @@ export default function AdminDashboard() {
 
       if (firstError) {
         showToast(firstError.message, 'error')
+        setLoadError(firstError.message)
         setLoading(false)
         return
       }
@@ -157,6 +161,7 @@ export default function AdminDashboard() {
     load().catch((err) => {
       if (!cancelled) {
         showToast(err.message, 'error')
+        setLoadError(err.message)
         setLoading(false)
       }
     })
@@ -200,6 +205,8 @@ export default function AdminDashboard() {
           ))}
         </div>
       </div>
+
+      {loadError && <ErrorBanner message={loadError} onRetry={() => setRefreshKey((k) => k + 1)} />}
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <StatCard icon={TrendingUp} label={`Revenue (${periodLabel})`} value={formatCurrency(kpis.revenue)} />

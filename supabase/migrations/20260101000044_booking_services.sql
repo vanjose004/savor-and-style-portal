@@ -8,7 +8,7 @@
 -- booking_menu_items, which is the specific case called out below.
 
 alter table bookings
-  add column services text[] not null default '{catering}';
+  add column if not exists services text[] not null default '{catering}';
 
 comment on column bookings.services is
   'Which services this booking includes: catering, styling, rentals (at least one). Backfilled to {catering} for all pre-existing bookings.';

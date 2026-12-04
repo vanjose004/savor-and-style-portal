@@ -18,6 +18,7 @@ import Badge from '../../components/ui/Badge'
 import Modal from '../../components/ui/Modal'
 import Button from '../../components/ui/Button'
 import Spinner from '../../components/ui/Spinner'
+import ErrorBanner from '../../components/ui/ErrorBanner'
 import RecordPaymentModal from '../../components/admin/booking-detail/RecordPaymentModal'
 import { cn, formatCurrency, formatShortDate, getPaymentProgress } from '../../lib/utils'
 import { RESERVATION_FEE, SERVICE_TYPE_LABELS } from '../../lib/constants'
@@ -134,6 +135,7 @@ export default function BookingsPipeline() {
   const isMobile = useIsMobile()
   const [bookings, setBookings] = useState([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState(null)
   const [overrides, setOverrides] = useState({})
   const [pending, setPending] = useState(null)
   const [savingAction, setSavingAction] = useState(false)
@@ -147,6 +149,7 @@ export default function BookingsPipeline() {
 
   const load = async (silent = false) => {
     if (!silent) setLoading(true)
+    if (!silent) setLoadError(null)
     const { data, error } = await supabase
       .from('bookings')
       .select('id, event_date, status, balance, menu_confirmed, total_amount, pax, services, clients(name), payments(id)')
@@ -154,6 +157,10 @@ export default function BookingsPipeline() {
 
     if (error) {
       showToast(error.message, 'error')
+      if (!silent) {
+        setLoadError(error.message)
+        setBookings([])
+      }
     } else {
       setBookings(data ?? [])
     }
@@ -334,6 +341,8 @@ export default function BookingsPipeline() {
           use "Move to…" on the card.
         </p>
       </div>
+
+      {loadError && <ErrorBanner message={loadError} onRetry={() => load()} />}
 
       <DndContext
         sensors={sensors}

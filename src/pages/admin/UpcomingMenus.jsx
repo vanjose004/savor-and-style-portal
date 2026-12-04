@@ -20,6 +20,7 @@ import Button from '../../components/ui/Button'
 import StatCard from '../../components/ui/StatCard'
 import Spinner from '../../components/ui/Spinner'
 import EmptyState from '../../components/ui/EmptyState'
+import ErrorBanner from '../../components/ui/ErrorBanner'
 
 const DAY_FILTERS = [
   { value: 7, label: '7 Days' },
@@ -38,14 +39,17 @@ export default function UpcomingMenus() {
   const { showToast } = useToast()
   const { openBookingDrawer } = useOutletContext() ?? {}
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState(null)
   const [bookings, setBookings] = useState([])
   const [dayFilter, setDayFilter] = useState(7)
+  const [reloadKey, setReloadKey] = useState(0)
 
   useEffect(() => {
     let cancelled = false
 
     async function load() {
       setLoading(true)
+      setLoadError(null)
       const todayStr = new Date().toISOString().slice(0, 10)
 
       const { data, error } = await supabase
@@ -61,6 +65,8 @@ export default function UpcomingMenus() {
 
       if (error) {
         showToast(error.message, 'error')
+        setLoadError(error.message)
+        setBookings([])
       } else {
         setBookings(data ?? [])
       }
@@ -72,7 +78,7 @@ export default function UpcomingMenus() {
     return () => {
       cancelled = true
     }
-  }, [showToast])
+  }, [showToast, reloadKey])
 
   const filteredBookings = useMemo(() => {
     if (dayFilter === 'all') return bookings
@@ -147,6 +153,8 @@ export default function UpcomingMenus() {
           Print
         </Button>
       </div>
+
+      {loadError && <ErrorBanner message={loadError} onRetry={() => setReloadKey((k) => k + 1)} />}
 
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
         <StatCard icon={CalendarDays} label="Events" value={stats.eventCount} />

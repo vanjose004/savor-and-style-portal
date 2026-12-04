@@ -23,6 +23,7 @@ import Badge from '../../components/ui/Badge'
 import StatusBadge from '../../components/ui/StatusBadge'
 import Spinner from '../../components/ui/Spinner'
 import EmptyState from '../../components/ui/EmptyState'
+import ErrorBanner from '../../components/ui/ErrorBanner'
 import { BOOKING_STATUSES, EVENT_TYPES, SERVICE_TYPES, SERVICE_TYPE_LABELS } from '../../lib/constants'
 import { cn, formatCurrency, formatDate, formatTime, getPaymentProgress, getMonthBounds, getWeekBounds } from '../../lib/utils'
 
@@ -289,6 +290,7 @@ export default function BookingsList() {
   const { openBookingDrawer, bookingsRefreshKey } = useOutletContext() ?? {}
   const [bookings, setBookings] = useState([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState(null)
   const [searchInput, setSearchInput] = useState('')
   const [search, setSearch] = useState('')
   const [filters, setFilters] = useState({ status: '', eventType: '', service: '', dateFrom: '', dateTo: '' })
@@ -312,6 +314,7 @@ export default function BookingsList() {
 
   const load = async () => {
     setLoading(true)
+    setLoadError(null)
     const { data, error } = await supabase
       .from('bookings')
       .select(
@@ -321,6 +324,8 @@ export default function BookingsList() {
 
     if (error) {
       showToast(error.message, 'error')
+      setLoadError(error.message)
+      setBookings([])
     } else {
       setBookings(data ?? [])
     }
@@ -475,6 +480,8 @@ export default function BookingsList() {
         </div>
       </div>
 
+      {loadError && <ErrorBanner message={loadError} onRetry={load} />}
+
       {selectedIds.size > 0 && (
         <div className="flex items-center justify-between gap-3 rounded-xl border border-wine/30 bg-wine/5 px-4 py-2.5">
           <p className="text-sm text-wine font-medium">
@@ -565,7 +572,7 @@ export default function BookingsList() {
         <div className="flex items-center justify-center py-24">
           <Spinner className="w-8 h-8" />
         </div>
-      ) : sortedRows.length === 0 ? (
+      ) : sortedRows.length === 0 && !loadError ? (
         <EmptyState
           icon={CalendarDays}
           title="No bookings found"
@@ -579,7 +586,7 @@ export default function BookingsList() {
             )
           }
         />
-      ) : (
+      ) : sortedRows.length > 0 ? (
         <div className="bg-warm-white rounded-xl border border-gold/20 shadow-sm overflow-auto max-h-[calc(100vh-22rem)]">
           <table className="w-full text-sm border-collapse">
             <thead className="sticky top-0 z-20 bg-cream">
@@ -679,7 +686,7 @@ export default function BookingsList() {
             </tbody>
           </table>
         </div>
-      )}
+      ) : null}
 
       <BulkEditServicesModal
         open={bulkEditOpen}
