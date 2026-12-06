@@ -35,3 +35,6 @@ dist-ssr
 supabase/.temp
 supabase/.branches
 .neon
+
+# Local-only design reference files (not part of the app)
+references/

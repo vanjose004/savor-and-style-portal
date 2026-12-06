@@ -13,6 +13,7 @@ import { formatDate, formatTime, formatCurrency } from '../../../lib/utils'
 import { LECHON_NOTE, KIDS_EVENT_TYPES } from '../../../lib/constants'
 import { calculateBookingQuote } from '../../../lib/bookings'
 import ServicesCard from './ServicesCard'
+import PackageTierCard from './PackageTierCard'
 import MenuSection from './MenuSection'
 import FreebiesSection from './FreebiesSection'
 import PaymentSection from './PaymentSection'
@@ -103,6 +104,7 @@ export default function BookingDetailContent({ bookingId, variant = 'page', onCl
       </Card>
 
       <ServicesCard booking={booking} onChange={loadBooking} />
+      <PackageTierCard booking={booking} onChange={loadBooking} />
 
       <Card title="Event Details">
         <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3 text-sm">

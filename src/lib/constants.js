@@ -372,10 +372,10 @@ export function formatFreebie(freebie) {
 }
 
 export const RESERVATION_FEE = 5000
-export const CREDIT_CARD_FEE_RATE = 0.05
+export const CREDIT_CARD_FEE_RATE = 0.035
 export const DEFAULT_SERVICE_HOURS = 5
-export const EXTRA_HOUR_RATE_PER_STAFF = 100
-export const LECHON_CHOPPING_FEE = 300
+export const EXTRA_HOUR_RATE = 1000
+export const LECHON_CHOPPING_FEE = 400
 
 // PLACEHOLDER PRICING — flat rate per package, confirmed sample-only by the
 // business owner (2026-07-09), pending the real numbers from the separate
@@ -485,7 +485,7 @@ export const INCOME_PAYMENT_METHODS = ['GCash', 'Cash', 'Bank Transfer', 'Credit
 
 export const INCOME_PAYMENT_METHOD_OPTIONS = INCOME_PAYMENT_METHODS.map((method) => ({
   value: method,
-  label: method === 'Credit Card' ? 'Credit Card (+5% fee)' : method,
+  label: method === 'Credit Card' ? `Credit Card (+${CREDIT_CARD_FEE_RATE * 100}% fee)` : method,
 }))
 
 export const EXPENSE_CATEGORIES = [

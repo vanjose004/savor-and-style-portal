@@ -18,24 +18,30 @@ export const DEMO_BOOKING = {
   status: 'confirmed',
   event_type: 'Birthday Celebration',
   event_date: '2026-12-25',
-  event_time: null,
+  event_time: '12:00',
   venue: 'Sample Garden Venue, Bulacan',
-  event_motif: null,
+  venue_contact_number: '0917-000-0000',
+  venue_pin_location: 'Sample Garden Venue, Sta. Maria, Bulacan',
+  venue_access_time: '10:00 AM',
+  event_motif: 'Garden Party',
   pax: 100,
   special_requests: null,
   contract_signed: true,
   contract_signed_at: '2026-01-15T10:00:00+08:00',
   kids_menu: [],
   freebies: [],
+  services: ['catering'],
+  package_tier: 'Silver',
   total_amount: DEMO_TOTAL_AMOUNT,
+  reservation_fee: 5000,
   balance: DEMO_BALANCE,
 }
 
 export const DEMO_PACKAGE_NAME = 'Silver'
 export const DEMO_MENU_ITEMS = ['Pork Adobo', 'Chicken Inasal', 'Pinakbet', 'Leche Flan', 'Buko Pandan']
 
-// Same dishes as DEMO_MENU_ITEMS, shaped for generateBookingFormPDF (which
-// expects { category, dish_name, status } rows grouped by MENU_CATEGORIES).
+// Same dishes as DEMO_MENU_ITEMS, shaped like real booking_menu_items rows
+// for BookingDocument's Menu List page (category + dish_name + status).
 export const DEMO_MENU_ITEMS_DETAILED = [
   { category: 'Pork', dish_name: 'Pork Adobo', status: 'confirmed' },
   { category: 'Chicken', dish_name: 'Chicken Inasal', status: 'confirmed' },

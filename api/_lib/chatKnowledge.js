@@ -5,6 +5,7 @@ import {
   PAYMENT_INSTRUCTIONS,
   SOFT_RESERVE_FEE,
   RESERVATION_FEE,
+  CREDIT_CARD_FEE_RATE,
   FOOD_TASTING_FEE_NON_RESERVED,
   SOFT_RESERVE_HOW_IT_WORKS_STEPS,
   peso,
@@ -76,7 +77,7 @@ ${howItWorksText}
 PAYMENT OPTIONS:
 - GCash: ${PAYMENT_INSTRUCTIONS.gcashNumber} (${PAYMENT_INSTRUCTIONS.gcashName})
 - BPI: ${PAYMENT_INSTRUCTIONS.bpiNumber}
-- Cash, Bank Transfer, and Credit Card (5% fee applies) are also accepted.`
+- Cash, Bank Transfer, and Credit Card (${CREDIT_CARD_FEE_RATE * 100}% fee applies) are also accepted.`
 }
 
 /**

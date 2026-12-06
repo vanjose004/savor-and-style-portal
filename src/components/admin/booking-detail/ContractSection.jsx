@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { FileText, FileSignature, ClipboardList } from 'lucide-react'
+import { Printer, FileSignature } from 'lucide-react'
 import { supabase } from '../../../lib/supabase'
 import { useToast } from '../../../hooks/useToast'
 import Card from '../../ui/Card'
@@ -8,12 +8,14 @@ import Badge from '../../ui/Badge'
 import StatusBadge from '../../ui/StatusBadge'
 import { formatDateTime } from '../../../lib/utils'
 import { CHANGE_REQUEST_TYPE_LABELS } from '../../../lib/constants'
-import { generateContractPDF, generateBookingFormPDF } from '../../../lib/pdf'
+import BookingDocument from '../../documents/BookingDocument'
+import PrintPortal from '../../documents/PrintPortal'
 
 export default function ContractSection({ booking, onChange }) {
   const { showToast } = useToast()
   const [saving, setSaving] = useState(false)
-  const [generatingForm, setGeneratingForm] = useState(false)
+  const [preparing, setPreparing] = useState(false)
+  const [printData, setPrintData] = useState(null)
   const [recentChanges, setRecentChanges] = useState([])
 
   const loadRecentChanges = async () => {
@@ -45,18 +47,24 @@ export default function ContractSection({ booking, onChange }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [booking.id])
 
-  const handleGenerateBookingForm = async () => {
-    setGeneratingForm(true)
-    const { data, error } = await supabase.from('booking_menu_items').select('*').eq('booking_id', booking.id)
+  const handlePrint = async () => {
+    setPreparing(true)
+    const [menuRes, paymentsRes] = await Promise.all([
+      supabase.from('booking_menu_items').select('*').eq('booking_id', booking.id),
+      supabase.from('payments').select('payment_method').eq('booking_id', booking.id),
+    ])
+    setPreparing(false)
 
-    if (error) {
-      showToast(error.message, 'error')
-      setGeneratingForm(false)
+    if (menuRes.error) {
+      showToast(menuRes.error.message, 'error')
+      return
+    }
+    if (paymentsRes.error) {
+      showToast(paymentsRes.error.message, 'error')
       return
     }
 
-    await generateBookingFormPDF(booking, data ?? [])
-    setGeneratingForm(false)
+    setPrintData({ menuItems: menuRes.data ?? [], payments: paymentsRes.data ?? [] })
   }
 
   const handleMarkSigned = async () => {
@@ -80,16 +88,10 @@ export default function ContractSection({ booking, onChange }) {
     <Card
       title="Contract"
       actions={
-        <div className="flex items-center gap-2">
-          <Button variant="secondary" size="sm" onClick={handleGenerateBookingForm} disabled={generatingForm}>
-            <ClipboardList className="w-4 h-4" />
-            {generatingForm ? 'Generating…' : 'Generate Booking Form'}
-          </Button>
-          <Button variant="secondary" size="sm" onClick={async () => await generateContractPDF(booking)}>
-            <FileText className="w-4 h-4" />
-            Generate Contract
-          </Button>
-        </div>
+        <Button variant="secondary" size="sm" onClick={handlePrint} disabled={preparing}>
+          <Printer className="w-4 h-4" />
+          {preparing ? 'Preparing…' : 'Print / Download PDF'}
+        </Button>
       }
     >
       <div className="flex items-center justify-between gap-4">
@@ -127,6 +129,12 @@ export default function ContractSection({ booking, onChange }) {
             ))}
           </ul>
         </div>
+      )}
+
+      {printData && (
+        <PrintPortal onDone={() => setPrintData(null)}>
+          <BookingDocument booking={booking} menuItems={printData.menuItems} payments={printData.payments} />
+        </PrintPortal>
       )}
     </Card>
   )

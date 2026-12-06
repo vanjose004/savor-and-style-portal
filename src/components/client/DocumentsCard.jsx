@@ -1,18 +1,21 @@
 import { useEffect, useState } from 'react'
-import { ClipboardList, FileText, Receipt, Download } from 'lucide-react'
+import { FileSignature, Receipt, Download, Printer } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import Card from '../ui/Card'
 import Button from '../ui/Button'
 import Spinner from '../ui/Spinner'
 import { formatCurrency, formatDateTime } from '../../lib/utils'
 import { PAYMENT_TYPE_LABELS } from '../../lib/constants'
-import { generateBookingFormPDF, generateContractPDF, generateAcknowledgementReceiptPDF } from '../../lib/pdf'
+import { generateAcknowledgementReceiptPDF } from '../../lib/pdf'
+import BookingDocument from '../documents/BookingDocument'
+import PrintPortal from '../documents/PrintPortal'
 
 export default function DocumentsCard({ accessToken, booking }) {
   const [menuItems, setMenuItems] = useState([])
   const [payments, setPayments] = useState([])
   const [loading, setLoading] = useState(true)
   const [generatingId, setGeneratingId] = useState(null)
+  const [showPrint, setShowPrint] = useState(false)
 
   useEffect(() => {
     let cancelled = false
@@ -57,33 +60,12 @@ export default function DocumentsCard({ accessToken, booking }) {
       <ul className="divide-y divide-gold/10">
         <li className="flex items-center justify-between gap-3 py-3">
           <div className="flex items-center gap-2 text-sm font-medium text-text-dark">
-            <ClipboardList className="w-4 h-4 text-wine shrink-0" />
-            Booking Form
+            <FileSignature className="w-4 h-4 text-wine shrink-0" />
+            Booking Form &amp; Contract
           </div>
-          <Button
-            variant="secondary"
-            size="sm"
-            disabled={generatingId === 'booking-form'}
-            onClick={() => handleGenerate('booking-form', () => generateBookingFormPDF(booking, menuItems))}
-          >
-            <Download className="w-4 h-4" />
-            {generatingId === 'booking-form' ? 'Preparing…' : 'Download'}
-          </Button>
-        </li>
-
-        <li className="flex items-center justify-between gap-3 py-3">
-          <div className="flex items-center gap-2 text-sm font-medium text-text-dark">
-            <FileText className="w-4 h-4 text-wine shrink-0" />
-            Contract
-          </div>
-          <Button
-            variant="secondary"
-            size="sm"
-            disabled={generatingId === 'contract'}
-            onClick={() => handleGenerate('contract', () => generateContractPDF(booking))}
-          >
-            <Download className="w-4 h-4" />
-            {generatingId === 'contract' ? 'Preparing…' : 'Download'}
+          <Button variant="secondary" size="sm" onClick={() => setShowPrint(true)}>
+            <Printer className="w-4 h-4" />
+            Print / Download PDF
           </Button>
         </li>
 
@@ -113,6 +95,12 @@ export default function DocumentsCard({ accessToken, booking }) {
           </li>
         ))}
       </ul>
+
+      {showPrint && (
+        <PrintPortal onDone={() => setShowPrint(false)}>
+          <BookingDocument booking={booking} menuItems={menuItems} payments={payments} />
+        </PrintPortal>
+      )}
     </Card>
   )
 }

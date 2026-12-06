@@ -12,7 +12,7 @@ import {
   RESERVATION_FEE,
   CREDIT_CARD_FEE_RATE,
   DEFAULT_SERVICE_HOURS,
-  EXTRA_HOUR_RATE_PER_STAFF,
+  EXTRA_HOUR_RATE,
   LECHON_CHOPPING_FEE,
 } from '../../lib/constants'
 import { formatCurrency } from '../../lib/utils'
@@ -73,7 +73,7 @@ export default function Settings() {
           <Field label="Reservation Fee" value={formatCurrency(RESERVATION_FEE)} />
           <Field label="Credit Card Fee" value={`${CREDIT_CARD_FEE_RATE * 100}%`} />
           <Field label="Default Service Hours" value={`${DEFAULT_SERVICE_HOURS} hours`} />
-          <Field label="Extra Hour Rate" value={`${formatCurrency(EXTRA_HOUR_RATE_PER_STAFF)} / staff / hour`} />
+          <Field label="Extra Hour Rate" value={`${formatCurrency(EXTRA_HOUR_RATE)} / hour`} />
           <Field label="Lechon Chopping Fee" value={formatCurrency(LECHON_CHOPPING_FEE)} />
         </dl>
         <p className="text-xs text-text-muted mt-4">
