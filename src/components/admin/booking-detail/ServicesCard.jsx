@@ -14,7 +14,7 @@ function sameServices(a, b) {
   return sortedA.every((value, index) => value === sortedB[index])
 }
 
-export default function ServicesCard({ booking, onChange }) {
+export default function ServicesCard({ booking, onChange, onDirtyChange }) {
   const { showToast } = useToast()
   const [services, setServices] = useState(booking.services ?? ['catering'])
   const [saving, setSaving] = useState(false)
@@ -22,6 +22,12 @@ export default function ServicesCard({ booking, onChange }) {
   useEffect(() => {
     setServices(booking.services ?? ['catering'])
   }, [booking.services])
+
+  const dirty = !sameServices(services, booking.services ?? ['catering'])
+
+  useEffect(() => {
+    onDirtyChange?.(dirty)
+  }, [dirty, onDirtyChange])
 
   const handleToggle = (type) => {
     setServices((prev) => (prev.includes(type) ? prev.filter((t) => t !== type) : [...prev, type]))
@@ -45,8 +51,6 @@ export default function ServicesCard({ booking, onChange }) {
     showToast('Services saved.')
     onChange()
   }
-
-  const dirty = !sameServices(services, booking.services ?? ['catering'])
 
   return (
     <Card title="Services">

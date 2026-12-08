@@ -3,8 +3,6 @@ import { useForm } from 'react-hook-form'
 import { Send } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useToast } from '../../hooks/useToast'
-import Card from '../ui/Card'
-import Button from '../ui/Button'
 import Select from '../ui/Select'
 import Textarea from '../ui/Textarea'
 import Badge from '../ui/Badge'
@@ -81,7 +79,8 @@ export default function ChangeRequestCard({ accessToken }) {
   }
 
   return (
-    <Card title="Change Requests">
+    <div className="rounded-xl bg-client-card border border-client-line p-4 sm:p-5">
+      <h2 className="font-heading text-lg font-bold text-text-dark mb-4">Change Requests</h2>
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
         <Select label="Request Type" options={REQUEST_TYPE_OPTIONS} {...register('request_type', { required: true })} />
         <Textarea
@@ -91,17 +90,21 @@ export default function ChangeRequestCard({ accessToken }) {
           {...register('details', { required: 'Please describe your request' })}
         />
         <div className="flex justify-end">
-          <Button type="submit" disabled={submitting}>
+          <button
+            type="submit"
+            disabled={submitting}
+            className="inline-flex items-center gap-2 min-h-11 px-5 rounded-lg bg-client-maroon text-white text-sm font-semibold hover:bg-client-maroon-deep transition-colors disabled:opacity-60"
+          >
             <Send className="w-4 h-4" />
             {submitting ? 'Submitting…' : 'Submit Request'}
-          </Button>
+          </button>
         </div>
       </form>
 
       {requests.length > 0 && (
-        <ul className="mt-6 space-y-3 border-t border-gold/10 pt-4">
+        <ul className="mt-6 space-y-3 border-t border-client-line pt-4">
           {requests.map((request) => (
-            <li key={request.id} className="rounded-lg border border-gold/15 p-3">
+            <li key={request.id} className="rounded-lg border border-client-line p-3">
               <div className="flex items-center justify-between gap-3 mb-1.5">
                 <Badge color="wine">{CHANGE_REQUEST_TYPE_LABELS[request.request_type] ?? request.request_type}</Badge>
                 <StatusBadge status={request.status} />
@@ -115,7 +118,7 @@ export default function ChangeRequestCard({ accessToken }) {
                     {request.resolved_at ? ` on ${formatDateTime(request.resolved_at)}` : ''}
                   </p>
                   {request.admin_response && (
-                    <p className="text-xs text-text-muted bg-cream rounded-lg px-3 py-2 whitespace-pre-wrap">
+                    <p className="text-xs text-text-muted bg-client-tile rounded-lg px-3 py-2 whitespace-pre-wrap">
                       Response: {request.admin_response}
                     </p>
                   )}
@@ -125,6 +128,6 @@ export default function ChangeRequestCard({ accessToken }) {
           ))}
         </ul>
       )}
-    </Card>
+    </div>
   )
 }

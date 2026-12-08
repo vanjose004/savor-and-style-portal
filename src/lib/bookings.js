@@ -61,7 +61,6 @@ export function splitBookingFormValues(values, { wasContractSigned = false } = {
     num_adults: Number.isFinite(values.num_adults) ? values.num_adults : null,
     num_kids: Number.isFinite(values.num_kids) ? values.num_kids : null,
     kids_menu: Array.isArray(values.kids_menu) ? values.kids_menu : [],
-    status: values.status,
     menu_confirmed: values.menu_confirmed,
     special_requests: values.special_requests?.trim() || null,
     total_amount: Number.isFinite(values.total_amount) ? values.total_amount : 0,
@@ -70,6 +69,18 @@ export function splitBookingFormValues(values, { wasContractSigned = false } = {
     service_hours: Number.isFinite(values.service_hours) ? values.service_hours : DEFAULT_SERVICE_HOURS,
     lechon_chopping: values.lechon_chopping,
     notes: values.notes?.trim() || null,
+    package_tier: values.package_tier || null,
+    captain_id: values.captain_id || null,
+    buffet_time: values.buffet_time || null,
+  }
+
+  // `status` isn't registered on the embedded (in-modal) form — the modal's
+  // header has its own always-visible, immediately-saving Status select, so
+  // this field is simply absent from `values` there. Only set it when it was
+  // actually submitted, so an embedded save can never silently revert
+  // whatever the header select last set.
+  if (values.status !== undefined) {
+    bookingFields.status = values.status
   }
 
   if (values.contract_signed !== wasContractSigned) {

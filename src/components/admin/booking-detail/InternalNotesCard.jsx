@@ -5,7 +5,7 @@ import Card from '../../ui/Card'
 import Button from '../../ui/Button'
 import Textarea from '../../ui/Textarea'
 
-export default function InternalNotesCard({ booking, onChange }) {
+export default function InternalNotesCard({ booking, onChange, onDirtyChange }) {
   const { showToast } = useToast()
   const [value, setValue] = useState(booking.notes ?? '')
   const [saving, setSaving] = useState(false)
@@ -29,6 +29,10 @@ export default function InternalNotesCard({ booking, onChange }) {
   }
 
   const dirty = (booking.notes ?? '') !== value
+
+  useEffect(() => {
+    onDirtyChange?.(dirty)
+  }, [dirty, onDirtyChange])
 
   return (
     <Card title="Internal Notes">

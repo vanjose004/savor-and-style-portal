@@ -218,7 +218,7 @@ function createWriter(doc, startY = MARGIN) {
   }
 }
 
-export async function generateAcknowledgementReceiptPDF(booking, payment, { watermark = false } = {}) {
+export async function generateAcknowledgementReceiptPDF(booking, payment, { watermark = false, mode = 'download' } = {}) {
   const logo = await loadLogo()
   const doc = new jsPDF({ unit: 'mm', format: 'a4' })
   const client = getClientInfo(booking)
@@ -368,7 +368,16 @@ export async function generateAcknowledgementReceiptPDF(booking, payment, { wate
   doc.text('Thank you for your trust!', PAGE_WIDTH / 2, y, { align: 'center' })
 
   if (watermark) stampDemoWatermark(doc)
-  doc.save(`${watermark ? 'DEMO_' : ''}AR_${payment.ar_number || booking.booking_code}.pdf`)
+
+  const filename = `${watermark ? 'DEMO_' : ''}AR_${payment.ar_number || booking.booking_code}.pdf`
+  if (mode === 'view') {
+    // Caller is responsible for revoking this URL once done with it (e.g.
+    // on a short timeout after window.open) — we can't revoke it here
+    // without risking the new tab losing the PDF before it finishes loading.
+    window.open(doc.output('bloburl'), '_blank', 'noopener,noreferrer')
+    return
+  }
+  doc.save(filename)
 }
 
 export async function generateCOEPDF(staffMember, purpose) {

@@ -371,6 +371,12 @@ export function formatFreebie(freebie) {
   return `${name} (${quantity} ${unit}${quantity === 1 ? '' : 's'})`
 }
 
+// A booking's package tier — used by the Bookings list filter and (on the
+// main branch, pending separately) the printed Booking Form & Contract.
+// Deliberately separate from the unrelated "Package 1".."Package 4"
+// admin-quoting labels in menu_package.
+export const PACKAGE_TIERS = ['Bronze', 'Silver', 'Gold', 'Custom']
+
 export const RESERVATION_FEE = 5000
 export const CREDIT_CARD_FEE_RATE = 0.035
 export const DEFAULT_SERVICE_HOURS = 5

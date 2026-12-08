@@ -12,7 +12,7 @@ const PACKAGE_TIERS = ['Bronze', 'Silver', 'Gold', 'Custom']
 // own dropdown rather than a derived/guessed mapping. Only used to tick the
 // Package box on the Booking Form & Contract document (Page 1); no
 // selection means no tick, left blank for hand-writing.
-export default function PackageTierCard({ booking, onChange }) {
+export default function PackageTierCard({ booking, onChange, onDirtyChange }) {
   const { showToast } = useToast()
   const [tier, setTier] = useState(booking.package_tier ?? '')
   const [saving, setSaving] = useState(false)
@@ -20,6 +20,12 @@ export default function PackageTierCard({ booking, onChange }) {
   useEffect(() => {
     setTier(booking.package_tier ?? '')
   }, [booking.package_tier])
+
+  const dirty = tier !== (booking.package_tier ?? '')
+
+  useEffect(() => {
+    onDirtyChange?.(dirty)
+  }, [dirty, onDirtyChange])
 
   const handleSave = async () => {
     setSaving(true)
@@ -34,8 +40,6 @@ export default function PackageTierCard({ booking, onChange }) {
     showToast('Package tier saved.')
     onChange()
   }
-
-  const dirty = tier !== (booking.package_tier ?? '')
 
   return (
     <Card title="Package Tier">

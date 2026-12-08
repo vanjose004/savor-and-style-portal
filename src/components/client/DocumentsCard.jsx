@@ -1,8 +1,6 @@
 import { useEffect, useState } from 'react'
-import { FileSignature, Receipt, Download, Printer } from 'lucide-react'
+import { FileSignature, Receipt, Download, Eye, Printer } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
-import Card from '../ui/Card'
-import Button from '../ui/Button'
 import Spinner from '../ui/Spinner'
 import { formatCurrency, formatDateTime } from '../../lib/utils'
 import { PAYMENT_TYPE_LABELS } from '../../lib/constants'
@@ -47,32 +45,37 @@ export default function DocumentsCard({ accessToken, booking }) {
 
   if (loading) {
     return (
-      <Card title="Documents">
+      <div className="rounded-xl bg-client-card border border-client-line p-4 sm:p-5">
         <div className="flex justify-center py-6">
           <Spinner className="w-6 h-6" />
         </div>
-      </Card>
+      </div>
     )
   }
 
   return (
-    <Card title="Documents">
-      <ul className="divide-y divide-gold/10">
-        <li className="flex items-center justify-between gap-3 py-3">
+    <div className="rounded-xl bg-client-card border border-client-line p-4 sm:p-5">
+      <h2 className="font-heading text-lg font-bold text-text-dark mb-2">Documents</h2>
+      <ul className="divide-y divide-client-line">
+        <li className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 py-3">
           <div className="flex items-center gap-2 text-sm font-medium text-text-dark">
-            <FileSignature className="w-4 h-4 text-wine shrink-0" />
+            <FileSignature className="w-4 h-4 text-client-maroon shrink-0" />
             Booking Form &amp; Contract
           </div>
-          <Button variant="secondary" size="sm" onClick={() => setShowPrint(true)}>
+          <button
+            type="button"
+            onClick={() => setShowPrint(true)}
+            className="inline-flex items-center justify-center gap-1.5 min-h-11 px-4 rounded-lg bg-client-maroon text-white text-sm font-medium hover:bg-client-maroon-deep transition-colors shrink-0"
+          >
             <Printer className="w-4 h-4" />
             Print / Download PDF
-          </Button>
+          </button>
         </li>
 
         {payments.map((payment) => (
-          <li key={payment.id} className="flex items-center justify-between gap-3 py-3">
+          <li key={payment.id} className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 py-3">
             <div className="flex items-center gap-2 min-w-0">
-              <Receipt className="w-4 h-4 text-wine shrink-0" />
+              <Receipt className="w-4 h-4 text-client-maroon shrink-0" />
               <div className="min-w-0">
                 <p className="text-sm font-medium text-text-dark truncate">
                   Acknowledgement Receipt{payment.ar_number ? ` (${payment.ar_number})` : ''}
@@ -83,15 +86,28 @@ export default function DocumentsCard({ accessToken, booking }) {
                 </p>
               </div>
             </div>
-            <Button
-              variant="secondary"
-              size="sm"
-              disabled={generatingId === payment.id}
-              onClick={() => handleGenerate(payment.id, () => generateAcknowledgementReceiptPDF(booking, payment))}
-            >
-              <Download className="w-4 h-4" />
-              {generatingId === payment.id ? 'Preparing…' : 'Download'}
-            </Button>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                disabled={generatingId === payment.id}
+                onClick={() =>
+                  handleGenerate(payment.id, () => generateAcknowledgementReceiptPDF(booking, payment, { mode: 'view' }))
+                }
+                className="inline-flex items-center justify-center gap-1.5 min-h-11 px-4 rounded-lg border border-client-maroon text-client-maroon text-sm font-medium hover:bg-client-maroon/5 transition-colors disabled:opacity-60"
+              >
+                <Eye className="w-4 h-4" />
+                View
+              </button>
+              <button
+                type="button"
+                disabled={generatingId === payment.id}
+                onClick={() => handleGenerate(payment.id, () => generateAcknowledgementReceiptPDF(booking, payment))}
+                className="inline-flex items-center justify-center gap-1.5 min-h-11 px-4 rounded-lg bg-client-maroon text-white text-sm font-medium hover:bg-client-maroon-deep transition-colors disabled:opacity-60"
+              >
+                <Download className="w-4 h-4" />
+                {generatingId === payment.id ? 'Preparing…' : 'Download'}
+              </button>
+            </div>
           </li>
         ))}
       </ul>
@@ -101,6 +117,6 @@ export default function DocumentsCard({ accessToken, booking }) {
           <BookingDocument booking={booking} menuItems={menuItems} payments={payments} />
         </PrintPortal>
       )}
-    </Card>
+    </div>
   )
 }

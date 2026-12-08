@@ -38,7 +38,7 @@ export function ToastProvider({ children }) {
             ) : (
               <XCircle className="w-4 h-4 mt-0.5 shrink-0" />
             )}
-            <span className="flex-1">{toast.message}</span>
+            <span className="flex-1">{String(toast.message ?? '')}</span>
             <button onClick={() => dismiss(toast.id)} aria-label="Dismiss">
               <X className="w-4 h-4" />
             </button>

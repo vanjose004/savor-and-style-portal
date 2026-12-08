@@ -1,20 +1,23 @@
 import { Gift } from 'lucide-react'
-import Card from '../ui/Card'
 import { formatFreebie } from '../../lib/constants'
 
 export default function FreebiesCard({ freebies }) {
   if (!freebies || freebies.length === 0) return null
 
   return (
-    <Card title="Freebies">
-      <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm text-text-dark">
+    <div className="rounded-xl bg-client-card border border-client-line p-4 sm:p-5">
+      <h2 className="font-heading text-lg font-bold text-text-dark mb-3">Freebies</h2>
+      <div className="flex flex-wrap gap-2">
         {freebies.map((item) => (
-          <li key={item.name} className="flex items-center gap-2">
-            <Gift className="w-4 h-4 text-wine shrink-0" />
+          <span
+            key={item.name}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium bg-client-pill text-client-gold-deep"
+          >
+            <Gift className="w-3.5 h-3.5 shrink-0" />
             {formatFreebie(item)}
-          </li>
+          </span>
         ))}
-      </ul>
-    </Card>
+      </div>
+    </div>
   )
 }

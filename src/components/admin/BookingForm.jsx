@@ -1,7 +1,8 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { Link } from 'react-router-dom'
 import { useFormDraft } from '../../hooks/useFormDraft'
+import { supabase } from '../../lib/supabase'
 import Card from '../ui/Card'
 import Input from '../ui/Input'
 import Select from '../ui/Select'
@@ -17,6 +18,8 @@ import {
   DEFAULT_KIDS_MENU,
   SERVICE_TYPES,
   SERVICE_TYPE_LABELS,
+  PACKAGE_TIERS,
+  STAFF_ROLE_LABELS,
 } from '../../lib/constants'
 
 const STATUS_OPTIONS = BOOKING_STATUSES.map((s) => ({
@@ -26,7 +29,23 @@ const STATUS_OPTIONS = BOOKING_STATUSES.map((s) => ({
 
 const CHECKBOX_CLASS = 'rounded border-gold/40 text-wine focus:ring-2 focus:ring-wine/30'
 
-export default function BookingForm({ defaultValues, onSubmit, submitting, submitLabel = 'Save Booking', draftKey }) {
+// `embedded` is used when this form is rendered inside the booking detail
+// modal's edit mode rather than its own page (BookingEdit.jsx/BookingNew.jsx):
+// it drops the internal Cancel/Submit footer (the modal supplies its own
+// sticky Cancel/Save changes buttons, wired to this form via `formId`) and
+// drops the Status field (the modal's header has its own always-visible,
+// immediately-saving Status select — keeping both would mean two controls
+// racing to write the same column).
+export default function BookingForm({
+  defaultValues,
+  onSubmit,
+  submitting,
+  submitLabel = 'Save Booking',
+  draftKey,
+  embedded = false,
+  formId,
+  onDirtyChange,
+}) {
   const form = useForm({
     defaultValues: {
       name: '',
@@ -55,6 +74,9 @@ export default function BookingForm({ defaultValues, onSubmit, submitting, submi
       total_amount: '',
       reservation_fee: RESERVATION_FEE,
       notes: '',
+      package_tier: '',
+      captain_id: '',
+      buffet_time: '',
       ...defaultValues,
     },
   })
@@ -62,15 +84,31 @@ export default function BookingForm({ defaultValues, onSubmit, submitting, submi
     register,
     handleSubmit,
     control,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = form
 
   const { restoreDraft, clearDraft } = useFormDraft(form, draftKey ?? 'unused', { enabled: Boolean(draftKey) })
+  const [staffOptions, setStaffOptions] = useState([])
 
   useEffect(() => {
     restoreDraft()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  useEffect(() => {
+    supabase
+      .from('staff')
+      .select('id, name, role')
+      .eq('is_active', true)
+      .order('name')
+      .then(({ data, error }) => {
+        if (!error) setStaffOptions(data ?? [])
+      })
+  }, [])
+
+  useEffect(() => {
+    onDirtyChange?.(isDirty)
+  }, [isDirty, onDirtyChange])
 
   const eventType = useWatch({ control, name: 'event_type' })
   const showKidsFields = KIDS_EVENT_TYPES.includes(eventType)
@@ -83,7 +121,7 @@ export default function BookingForm({ defaultValues, onSubmit, submitting, submi
   })
 
   return (
-    <form onSubmit={handleFormSubmit} className="space-y-6">
+    <form id={formId} onSubmit={handleFormSubmit} className="space-y-6">
       <Card title="Client Information">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <Input
@@ -131,7 +169,13 @@ export default function BookingForm({ defaultValues, onSubmit, submitting, submi
           <Input label="Event Time" type="time" {...register('event_time')} />
           <Input label="Event Motif" placeholder="e.g. Rustic Garden" {...register('event_motif')} />
           <Input label="Number of Pax" type="number" min="0" {...register('pax', { valueAsNumber: true })} />
-          <Select label="Status" options={STATUS_OPTIONS} {...register('status')} />
+          {!embedded && <Select label="Status" options={STATUS_OPTIONS} {...register('status')} />}
+          <Select
+            label="Package Tier"
+            placeholder="Not set"
+            options={PACKAGE_TIERS}
+            {...register('package_tier')}
+          />
           {showKidsFields && (
             <>
               <Input
@@ -202,6 +246,13 @@ export default function BookingForm({ defaultValues, onSubmit, submitting, submi
               Menu Confirmed
             </label>
           )}
+          <Select
+            label="Captain"
+            placeholder="Unassigned"
+            options={staffOptions.map((s) => ({ value: s.id, label: `${s.name} (${STAFF_ROLE_LABELS[s.role] ?? s.role})` }))}
+            {...register('captain_id')}
+          />
+          {hasCatering && <Input type="time" label="Buffet Ready Time" {...register('buffet_time')} />}
         </div>
       </Card>
 
@@ -237,14 +288,16 @@ export default function BookingForm({ defaultValues, onSubmit, submitting, submi
         <Textarea label="Notes (admin only — never shown to client)" {...register('notes')} />
       </Card>
 
-      <div className="flex justify-end gap-3">
-        <Button as={Link} to="/admin/bookings" variant="secondary">
-          Cancel
-        </Button>
-        <Button type="submit" disabled={submitting}>
-          {submitting ? 'Saving…' : submitLabel}
-        </Button>
-      </div>
+      {!embedded && (
+        <div className="flex justify-end gap-3">
+          <Button as={Link} to="/admin/bookings" variant="secondary">
+            Cancel
+          </Button>
+          <Button type="submit" disabled={submitting}>
+            {submitting ? 'Saving…' : submitLabel}
+          </Button>
+        </div>
+      )}
     </form>
   )
 }
