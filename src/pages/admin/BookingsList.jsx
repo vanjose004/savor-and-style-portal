@@ -8,7 +8,7 @@ import Snow from '../../components/season/Snow'
 import Spinner from '../../components/ui/Spinner'
 import EmptyState from '../../components/ui/EmptyState'
 import ErrorBanner from '../../components/ui/ErrorBanner'
-import { cn, formatTime } from '../../lib/utils'
+import { cn, formatCurrency, formatTime } from '../../lib/utils'
 import BookingsTableView from './BookingsTableView'
 
 // Strips accents/diacritics and lowercases, so search is both case- and
@@ -272,6 +272,7 @@ export default function BookingsList() {
   const [search, setSearch] = useState('')
   const [activeTab, setActiveTab] = useState('upcoming')
   const [viewMode, setViewMode] = useState('card')
+  const [attentionFilter, setAttentionFilter] = useState(null)
 
   useEffect(() => {
     const timeout = setTimeout(() => setSearch(searchInput.trim()), 250)
@@ -328,14 +329,35 @@ export default function BookingsList() {
   const pastRows = useMemo(() => searchMatches.filter((b) => isBookingDone(b, now)), [searchMatches, now])
   const tabRows = activeTab === 'upcoming' ? upcomingRows : activeTab === 'past' ? pastRows : searchMatches
 
+  // "Needs attention" counts — all scoped to upcoming events specifically,
+  // since this is meant as an operational "what needs doing soon" signal,
+  // not a historical one.
+  const needsTeamCount = useMemo(
+    () => upcomingRows.filter((b) => (b.event_assignments ?? []).length === 0).length,
+    [upcomingRows]
+  )
+  const pendingCount = useMemo(() => upcomingRows.filter((b) => b.status === 'pending').length, [upcomingRows])
+  const unpaidBalance = useMemo(
+    () => upcomingRows.reduce((sum, b) => sum + (Number(b.balance) > 0 ? Number(b.balance) : 0), 0),
+    [upcomingRows]
+  )
+
+  const attentionFilteredTabRows = useMemo(() => {
+    if (!attentionFilter) return tabRows
+    if (attentionFilter === 'team') return tabRows.filter((b) => (b.event_assignments ?? []).length === 0)
+    if (attentionFilter === 'pending') return tabRows.filter((b) => b.status === 'pending')
+    if (attentionFilter === 'balance') return tabRows.filter((b) => Number(b.balance) > 0)
+    return tabRows
+  }, [tabRows, attentionFilter])
+
   const sortedTabRows = useMemo(() => {
     const dir = activeTab === 'past' ? -1 : 1
-    return [...tabRows].sort((a, b) => {
+    return [...attentionFilteredTabRows].sort((a, b) => {
       const ka = getDateTimeKey(a)
       const kb = getDateTimeKey(b)
       return ka < kb ? -dir : ka > kb ? dir : 0
     })
-  }, [tabRows, activeTab])
+  }, [attentionFilteredTabRows, activeTab])
 
   const nextEvent = useMemo(() => {
     if (upcomingRows.length === 0) return null
@@ -360,6 +382,16 @@ export default function BookingsList() {
     { key: 'past', label: 'Past', count: pastRows.length },
     { key: 'all', label: 'All', count: searchMatches.length },
   ]
+
+  const handleTabClick = (key) => {
+    setAttentionFilter(null)
+    setActiveTab(key)
+  }
+
+  const handleAttentionClick = (key) => {
+    setActiveTab('upcoming')
+    setAttentionFilter((prev) => (prev === key ? null : key))
+  }
 
   return (
     <div className="space-y-5">
@@ -422,12 +454,66 @@ export default function BookingsList() {
             <NextEventCard booking={nextEvent} now={now} onOpen={() => openBookingDrawer?.(nextEvent.id)} />
           )}
 
+          {(needsTeamCount > 0 || pendingCount > 0 || unpaidBalance > 0) && (
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              {needsTeamCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => handleAttentionClick('team')}
+                  className={cn(
+                    'text-left rounded-admin-md border p-3 transition-colors min-h-11',
+                    attentionFilter === 'team'
+                      ? 'border-admin-primary bg-admin-primary-soft'
+                      : 'border-admin-line bg-admin-surface hover:border-admin-primary/40'
+                  )}
+                >
+                  <p className="text-xl font-bold text-admin-ink">{needsTeamCount}</p>
+                  <p className="text-xs text-admin-muted">
+                    upcoming event{needsTeamCount === 1 ? '' : 's'} with no team assigned
+                  </p>
+                </button>
+              )}
+              {pendingCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => handleAttentionClick('pending')}
+                  className={cn(
+                    'text-left rounded-admin-md border p-3 transition-colors min-h-11',
+                    attentionFilter === 'pending'
+                      ? 'border-admin-primary bg-admin-primary-soft'
+                      : 'border-admin-line bg-admin-surface hover:border-admin-primary/40'
+                  )}
+                >
+                  <p className="text-xl font-bold text-admin-ink">{pendingCount}</p>
+                  <p className="text-xs text-admin-muted">
+                    upcoming booking{pendingCount === 1 ? '' : 's'} still pending / unconfirmed
+                  </p>
+                </button>
+              )}
+              {unpaidBalance > 0 && (
+                <button
+                  type="button"
+                  onClick={() => handleAttentionClick('balance')}
+                  className={cn(
+                    'text-left rounded-admin-md border p-3 transition-colors min-h-11',
+                    attentionFilter === 'balance'
+                      ? 'border-admin-primary bg-admin-primary-soft'
+                      : 'border-admin-line bg-admin-surface hover:border-admin-primary/40'
+                  )}
+                >
+                  <p className="text-xl font-bold text-admin-ink">{formatCurrency(unpaidBalance)}</p>
+                  <p className="text-xs text-admin-muted">unpaid balance across upcoming events</p>
+                </button>
+              )}
+            </div>
+          )}
+
           <div className="flex items-center gap-5 border-b border-admin-line overflow-x-auto">
             {TABS.map((tab) => (
               <button
                 key={tab.key}
                 type="button"
-                onClick={() => setActiveTab(tab.key)}
+                onClick={() => handleTabClick(tab.key)}
                 className={cn(
                   'min-h-11 px-1 pb-2 -mb-px border-b-2 text-sm font-medium whitespace-nowrap transition-colors',
                   activeTab === tab.key

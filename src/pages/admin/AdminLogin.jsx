@@ -20,7 +20,7 @@ export default function AdminLogin() {
   } = useForm()
 
   if (!loading && user && isAdmin) {
-    return <Navigate to="/admin/dashboard" replace />
+    return <Navigate to="/admin/bookings" replace />
   }
 
   const onSubmit = async ({ email, password }) => {
@@ -35,7 +35,7 @@ export default function AdminLogin() {
       return
     }
 
-    navigate('/admin/dashboard')
+    navigate('/admin/bookings')
   }
 
   return (

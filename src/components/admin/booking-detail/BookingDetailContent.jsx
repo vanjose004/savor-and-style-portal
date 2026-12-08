@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { X, Pencil, Trash2 } from 'lucide-react'
 import { supabase } from '../../../lib/supabase'
@@ -9,19 +9,16 @@ import Spinner from '../../ui/Spinner'
 import StatusBadge from '../../ui/StatusBadge'
 import Field from '../../ui/Field'
 import Modal from '../../ui/Modal'
+import BookingForm from '../BookingForm'
 import { cn, formatDate, formatTime, formatCurrency } from '../../../lib/utils'
-import { LECHON_NOTE, KIDS_EVENT_TYPES } from '../../../lib/constants'
-import { calculateBookingQuote } from '../../../lib/bookings'
-import ServicesCard from './ServicesCard'
-import PackageTierCard from './PackageTierCard'
+import { LECHON_NOTE, KIDS_EVENT_TYPES, BOOKING_STATUSES, SERVICE_TYPE_LABELS } from '../../../lib/constants'
+import { calculateBookingQuote, splitBookingFormValues, syncKidsMenuItems } from '../../../lib/bookings'
 import MenuSection from './MenuSection'
 import FreebiesSection from './FreebiesSection'
 import PaymentSection from './PaymentSection'
 import ContractSection from './ContractSection'
 import UpdatesTimeline from './UpdatesTimeline'
 import ChangeRequestsSection from './ChangeRequestsSection'
-import EventLogisticsCard from './EventLogisticsCard'
-import InternalNotesCard from './InternalNotesCard'
 import ClientPortalCard from './ClientPortalCard'
 import WeddingPortalCard from './WeddingPortalCard'
 import EventCheckinQRCard from './EventCheckinQRCard'
@@ -35,11 +32,19 @@ const TABS = [
   { key: 'team', label: 'Team' },
 ]
 
-// Shared by the full booking detail page and the slide-over drawer opened
-// from the bookings list / notification bell. Both now render the same
-// tabbed layout — the standalone "page" variant is kept for safety but the
-// normal route (/admin/bookings/:id) opens this as a drawer over the list.
-export default function BookingDetailContent({ bookingId, variant = 'page', onClose, onDeleted }) {
+const EDIT_FORM_ID = 'booking-edit-form'
+
+const STATUS_OPTIONS = BOOKING_STATUSES.map((s) => ({ value: s, label: s.charAt(0).toUpperCase() + s.slice(1) }))
+
+// Shared by the full booking detail page and the booking modal opened from
+// the bookings list / notification bell / a direct /admin/bookings/:id link.
+// `ref` exposes `requestClose()` so the modal wrapper can route backdrop
+// clicks through the same unsaved-changes check the header X / footer Close
+// / Escape key use — the dirty state only lives in here.
+const BookingDetailContent = forwardRef(function BookingDetailContent(
+  { bookingId, variant = 'page', startInEditMode = false, onClose, onDeleted },
+  ref
+) {
   const navigate = useNavigate()
   const { showToast } = useToast()
   const [booking, setBooking] = useState(null)
@@ -47,18 +52,10 @@ export default function BookingDetailContent({ bookingId, variant = 'page', onCl
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [activeTab, setActiveTab] = useState('details')
-
-  // Only the 4 cards that already track their own unsaved-edit state report
-  // here (Services, Package Tier, Event Logistics, Internal Notes) — every
-  // other card in this drawer either saves immediately with no draft state
-  // (Menu, Freebies, Payments, Contract) or has nothing to lose on close.
-  const dirtyRef = useRef({ services: false, packageTier: false, logistics: false, notes: false })
-  const setCardDirty = useCallback(
-    (key) => (value) => {
-      dirtyRef.current[key] = value
-    },
-    []
-  )
+  const [mode, setMode] = useState(startInEditMode ? 'edit' : 'view')
+  const [savingEdit, setSavingEdit] = useState(false)
+  const [editDirty, setEditDirty] = useState(false)
+  const [statusSaving, setStatusSaving] = useState(false)
 
   const loadBooking = useCallback(async () => {
     const { data, error } = await supabase.from('bookings').select('*, clients(*)').eq('id', bookingId).single()
@@ -74,32 +71,98 @@ export default function BookingDetailContent({ bookingId, variant = 'page', onCl
     setLoading(true)
     setBooking(null)
     setActiveTab('details')
-    dirtyRef.current = { services: false, packageTier: false, logistics: false, notes: false }
+    setMode(startInEditMode ? 'edit' : 'view')
+    setEditDirty(false)
     loadBooking().finally(() => {
       if (!cancelled) setLoading(false)
     })
     return () => {
       cancelled = true
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loadBooking])
 
   const requestClose = useCallback(() => {
-    const hasUnsavedChanges = Object.values(dirtyRef.current).some(Boolean)
-    if (hasUnsavedChanges && !window.confirm('May mga hindi pa na-save na pagbabago. Isara pa rin?')) {
+    if (mode === 'edit' && editDirty && !window.confirm('May mga hindi pa na-save na pagbabago. Isara pa rin?')) {
       return
     }
     if (onClose) onClose()
     else navigate('/admin/bookings')
-  }, [onClose, navigate])
+  }, [mode, editDirty, onClose, navigate])
+
+  useImperativeHandle(ref, () => ({ requestClose }), [requestClose])
 
   useEffect(() => {
-    if (variant !== 'drawer') return undefined
+    if (variant !== 'modal') return undefined
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') requestClose()
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [variant, requestClose])
+
+  const requestTabChange = (key) => {
+    if (key === activeTab) return
+    if (mode === 'edit' && editDirty && !window.confirm('May mga hindi pa na-save na pagbabago. Lilipat pa rin?')) {
+      return
+    }
+    setMode('view')
+    setActiveTab(key)
+  }
+
+  const handleEnterEdit = () => {
+    setActiveTab('details')
+    setMode('edit')
+  }
+
+  const handleCancelEdit = () => {
+    if (editDirty && !window.confirm('May mga hindi pa na-save na pagbabago. Ikansela pa rin?')) {
+      return
+    }
+    setMode('view')
+  }
+
+  const handleSaveEdit = async (values) => {
+    setSavingEdit(true)
+    const { clientFields, bookingFields } = splitBookingFormValues(values, {
+      wasContractSigned: booking.contract_signed,
+    })
+
+    const { error: clientError } = await supabase.from('clients').update(clientFields).eq('id', booking.client_id)
+    if (clientError) {
+      showToast(clientError.message, 'error')
+      setSavingEdit(false)
+      return false
+    }
+
+    const { error: bookingError } = await supabase.from('bookings').update(bookingFields).eq('id', booking.id)
+    if (bookingError) {
+      showToast(bookingError.message, 'error')
+      setSavingEdit(false)
+      return false
+    }
+
+    await syncKidsMenuItems(booking.id, bookingFields.event_type, bookingFields.kids_menu)
+
+    setSavingEdit(false)
+    showToast('Booking updated.')
+    setMode('view')
+    await loadBooking()
+  }
+
+  const handleStatusChange = async (newStatus) => {
+    setStatusSaving(true)
+    const { error } = await supabase.from('bookings').update({ status: newStatus }).eq('id', booking.id)
+    setStatusSaving(false)
+
+    if (error) {
+      showToast(error.message, 'error')
+      return
+    }
+
+    showToast('Status updated.')
+    await loadBooking()
+  }
 
   if (loading) {
     return (
@@ -133,24 +196,39 @@ export default function BookingDetailContent({ bookingId, variant = 'page', onCl
     else navigate('/admin/bookings')
   }
 
-  const detailsTab = (
-    <>
-      <div className="flex items-center justify-end gap-2">
-        <Button as={Link} to={`/admin/bookings/${booking.id}/edit`} variant="secondary" size="sm">
-          <Pencil className="w-4 h-4" />
-          Edit Booking
-        </Button>
-        <Button
-          variant="ghost"
-          size="sm"
-          className="text-danger hover:bg-danger/10"
-          onClick={() => setDeleteOpen(true)}
-        >
-          <Trash2 className="w-4 h-4" />
-          Delete Booking
-        </Button>
-      </div>
+  const editDefaultValues = {
+    name: booking.clients?.name ?? '',
+    phone: booking.clients?.phone ?? '',
+    email: booking.clients?.email ?? '',
+    address: booking.clients?.address ?? '',
+    services: booking.services ?? ['catering'],
+    event_type: booking.event_type,
+    event_date: booking.event_date,
+    event_time: booking.event_time ? booking.event_time.slice(0, 5) : '',
+    venue: booking.venue ?? '',
+    venue_pin_location: booking.venue_pin_location ?? '',
+    venue_access_time: booking.venue_access_time ?? '',
+    venue_contact_number: booking.venue_contact_number ?? '',
+    event_motif: booking.event_motif ?? '',
+    pax: booking.pax ?? '',
+    num_adults: booking.num_adults ?? '',
+    num_kids: booking.num_kids ?? '',
+    kids_menu: booking.kids_menu ?? [],
+    special_requests: booking.special_requests ?? '',
+    menu_confirmed: booking.menu_confirmed,
+    contract_signed: booking.contract_signed,
+    service_hours: booking.service_hours,
+    lechon_chopping: booking.lechon_chopping,
+    total_amount: booking.total_amount,
+    reservation_fee: booking.reservation_fee,
+    notes: booking.notes ?? '',
+    package_tier: booking.package_tier ?? '',
+    captain_id: booking.captain_id ?? '',
+    buffet_time: booking.buffet_time ? booking.buffet_time.slice(0, 5) : '',
+  }
 
+  const detailsViewContent = (
+    <>
       <Card title="Client Information">
         <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3 text-sm">
           <Field label="Name" value={booking.clients?.name || '—'} />
@@ -160,9 +238,6 @@ export default function BookingDetailContent({ bookingId, variant = 'page', onCl
         </dl>
       </Card>
 
-      <ServicesCard booking={booking} onChange={loadBooking} onDirtyChange={setCardDirty('services')} />
-      <PackageTierCard booking={booking} onChange={loadBooking} onDirtyChange={setCardDirty('packageTier')} />
-
       <Card title="Event Details">
         <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3 text-sm">
           <Field label="Event Type" value={booking.event_type} />
@@ -171,7 +246,12 @@ export default function BookingDetailContent({ bookingId, variant = 'page', onCl
           <Field label="Event Motif" value={booking.event_motif || '—'} />
           <Field label="Pax" value={booking.pax ?? '—'} />
           <Field label="Service Hours" value={booking.service_hours ?? 0} />
-          {booking.menu_package && <Field label="Menu Package" value={booking.menu_package} />}
+          <Field
+            label="Services"
+            value={(booking.services ?? ['catering']).map((s) => SERVICE_TYPE_LABELS[s] ?? s).join(', ')}
+          />
+          <Field label="Package Tier" value={booking.package_tier || '—'} />
+          {booking.menu_package && <Field label="Menu Package (quoting)" value={booking.menu_package} />}
           <Field label="Client Has Lechon" value={booking.lechon_chopping ? 'Yes' : 'No'} />
           {KIDS_EVENT_TYPES.includes(booking.event_type) && (
             <>
@@ -259,21 +339,53 @@ export default function BookingDetailContent({ bookingId, variant = 'page', onCl
         </dl>
       </Card>
 
+      <Card title="Logistics">
+        <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3 text-sm">
+          <Field label="Captain" value={booking.captain?.name || 'Unassigned'} />
+          {hasCatering && (
+            <Field label="Buffet Ready Time" value={booking.buffet_time ? formatTime(booking.buffet_time) : '—'} />
+          )}
+        </dl>
+      </Card>
+
+      <Card title="Internal Notes">
+        <p className="text-xs text-text-muted mb-2">Admin only — never shown to the client.</p>
+        <p className="text-sm text-text-dark whitespace-pre-wrap">{booking.notes || '—'}</p>
+      </Card>
+
       <FreebiesSection booking={booking} onChange={loadBooking} />
-      <EventLogisticsCard
-        booking={booking}
-        hasCatering={hasCatering}
-        onChange={loadBooking}
-        onDirtyChange={setCardDirty('logistics')}
-      />
-      <InternalNotesCard booking={booking} onChange={loadBooking} onDirtyChange={setCardDirty('notes')} />
       <ClientPortalCard booking={booking} />
       <WeddingPortalCard booking={booking} />
       <EventCheckinQRCard booking={booking} />
       <UpdatesTimeline bookingId={booking.id} />
       <ChangeRequestsSection bookingId={booking.id} />
+
+      <div className="pt-2">
+        <Button
+          variant="ghost"
+          size="sm"
+          className="text-danger hover:bg-danger/10"
+          onClick={() => setDeleteOpen(true)}
+        >
+          <Trash2 className="w-4 h-4" />
+          Delete Booking
+        </Button>
+      </div>
     </>
   )
+
+  const detailsEditContent = (
+    <BookingForm
+      embedded
+      formId={EDIT_FORM_ID}
+      defaultValues={editDefaultValues}
+      onSubmit={handleSaveEdit}
+      submitting={savingEdit}
+      onDirtyChange={setEditDirty}
+    />
+  )
+
+  const detailsTab = mode === 'edit' ? detailsEditContent : detailsViewContent
 
   const menuTab = hasCatering ? (
     <MenuSection bookingId={booking.id} menuConfirmed={booking.menu_confirmed} onChange={loadBooking} />
@@ -322,6 +434,40 @@ export default function BookingDetailContent({ bookingId, variant = 'page', onCl
     </Modal>
   )
 
+  const statusSelect = (
+    <select
+      value={booking.status}
+      disabled={statusSaving}
+      onChange={(e) => handleStatusChange(e.target.value)}
+      aria-label="Booking status"
+      className="min-h-11 rounded-lg border border-gold/30 bg-warm-white px-2 text-sm text-text-dark focus:outline-none focus:ring-2 focus:ring-wine/30 focus:border-wine disabled:opacity-60"
+    >
+      {STATUS_OPTIONS.map((opt) => (
+        <option key={opt.value} value={opt.value}>
+          {opt.label}
+        </option>
+      ))}
+    </select>
+  )
+
+  const tabsRow = (
+    <div className="flex gap-4 overflow-x-auto">
+      {TABS.map((tab) => (
+        <button
+          key={tab.key}
+          type="button"
+          onClick={() => requestTabChange(tab.key)}
+          className={cn(
+            'min-h-11 px-1 pb-2 -mb-px border-b-2 text-sm font-medium whitespace-nowrap transition-colors',
+            activeTab === tab.key ? 'border-wine text-wine' : 'border-transparent text-text-muted hover:text-wine'
+          )}
+        >
+          {tab.label}
+        </button>
+      ))}
+    </div>
+  )
+
   if (variant === 'page') {
     return (
       <div className="space-y-6">
@@ -339,22 +485,26 @@ export default function BookingDetailContent({ bookingId, variant = 'page', onCl
               {booking.event_time ? ` · ${formatTime(booking.event_time)}` : ''}
             </p>
           </div>
+          <div className="flex items-center gap-2">
+            {statusSelect}
+            {mode === 'view' ? (
+              <Button variant="secondary" onClick={handleEnterEdit}>
+                <Pencil className="w-4 h-4" />
+                Edit booking
+              </Button>
+            ) : (
+              <>
+                <Button variant="secondary" onClick={handleCancelEdit} disabled={savingEdit}>
+                  Cancel
+                </Button>
+                <Button type="submit" form={EDIT_FORM_ID} disabled={savingEdit}>
+                  {savingEdit ? 'Saving…' : 'Save changes'}
+                </Button>
+              </>
+            )}
+          </div>
         </div>
-        <div className="flex gap-4 border-b border-gold/10 overflow-x-auto">
-          {TABS.map((tab) => (
-            <button
-              key={tab.key}
-              type="button"
-              onClick={() => setActiveTab(tab.key)}
-              className={cn(
-                'min-h-11 px-1 pb-2 -mb-px border-b-2 text-sm font-medium whitespace-nowrap transition-colors',
-                activeTab === tab.key ? 'border-wine text-wine' : 'border-transparent text-text-muted hover:text-wine'
-              )}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
+        {tabsRow}
         <div className="space-y-6">{tabContent}</div>
         {deleteModal}
       </div>
@@ -363,48 +513,52 @@ export default function BookingDetailContent({ bookingId, variant = 'page', onCl
 
   return (
     <div className="flex flex-col h-full">
-      <div className="shrink-0 border-b border-gold/10 px-4 py-3 bg-warm-white sticky top-0 z-10">
+      <div className="shrink-0 border-b border-gold/10 px-4 py-3 bg-warm-white">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
               <h2 className="font-heading text-lg font-bold text-wine truncate">{booking.clients?.name ?? 'Client'}</h2>
-              <StatusBadge status={booking.status} />
+              <span className="text-xs text-text-muted">{booking.booking_code}</span>
             </div>
             <p className="text-sm text-text-muted truncate">
               {booking.event_type} · {formatDate(booking.event_date)}
               {booking.event_time ? ` · ${formatTime(booking.event_time)}` : ''}
             </p>
           </div>
-          <button
-            type="button"
-            onClick={requestClose}
-            aria-label="Close"
-            className="shrink-0 inline-flex items-center justify-center w-11 h-11 rounded-lg text-text-muted hover:bg-cream transition-colors"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-        <div className="flex gap-4 mt-2 overflow-x-auto">
-          {TABS.map((tab) => (
+          <div className="flex items-center gap-2 shrink-0">
+            {statusSelect}
+            {mode === 'view' ? (
+              <Button variant="secondary" size="sm" onClick={handleEnterEdit}>
+                <Pencil className="w-4 h-4" />
+                Edit booking
+              </Button>
+            ) : (
+              <>
+                <Button variant="secondary" size="sm" onClick={handleCancelEdit} disabled={savingEdit}>
+                  Cancel
+                </Button>
+                <Button size="sm" type="submit" form={EDIT_FORM_ID} disabled={savingEdit}>
+                  {savingEdit ? 'Saving…' : 'Save changes'}
+                </Button>
+              </>
+            )}
             <button
-              key={tab.key}
               type="button"
-              onClick={() => setActiveTab(tab.key)}
-              className={cn(
-                'min-h-11 px-1 pb-2 -mb-px border-b-2 text-sm font-medium whitespace-nowrap transition-colors',
-                activeTab === tab.key ? 'border-wine text-wine' : 'border-transparent text-text-muted hover:text-wine'
-              )}
+              onClick={requestClose}
+              aria-label="Close"
+              className="inline-flex items-center justify-center w-11 h-11 rounded-lg text-text-muted hover:bg-cream transition-colors"
             >
-              {tab.label}
+              <X className="w-5 h-5" />
             </button>
-          ))}
+          </div>
         </div>
+        <div className="mt-2">{tabsRow}</div>
       </div>
 
       <div className="flex-1 overflow-y-auto p-4 space-y-6">{tabContent}</div>
 
-      <div className="shrink-0 border-t border-gold/10 px-4 py-3 bg-warm-white flex min-[860px]:justify-end">
-        <Button variant="secondary" onClick={requestClose} className="w-full min-[860px]:w-auto">
+      <div className="shrink-0 border-t border-gold/10 px-4 py-3 bg-warm-white flex justify-end">
+        <Button variant="secondary" onClick={requestClose}>
           Close
         </Button>
       </div>
@@ -412,4 +566,6 @@ export default function BookingDetailContent({ bookingId, variant = 'page', onCl
       {deleteModal}
     </div>
   )
-}
+})
+
+export default BookingDetailContent

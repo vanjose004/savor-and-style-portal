@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { LayoutDashboard, CalendarDays, Users2, FileText, Wallet, UtensilsCrossed, Settings, LogOut } from 'lucide-react'
+import { CalendarDays, Users2, Wallet, UtensilsCrossed, Settings, LogOut } from 'lucide-react'
 import { useAuth } from '../../hooks/useAuth'
 import { BUSINESS } from '../../lib/constants'
 import { cn } from '../../lib/utils'
@@ -10,18 +10,19 @@ import ErrorBoundary from '../ui/ErrorBoundary'
 import Garland from '../season/Garland'
 import NotificationBell from './NotificationBell'
 import GlobalSearch from './GlobalSearch'
-import BookingDetailDrawer from './booking-detail/BookingDetailDrawer'
+import BookingDetailModal from './booking-detail/BookingDetailModal'
 
 // Reusing existing routes/pages under new, simpler top-level labels — see
 // each item below for which page it actually points to. Every other link
 // that used to live in this sidebar (Clients, Soft Reserves, Attendance,
 // Payroll, Add-On Catalog, Chatbot Settings, Messenger Bot) still has a
 // working route; they're just not in this nav list.
+// Dashboard and Quotations removed from here per feedback (routes/pages
+// still exist and still work — just not in this nav list anymore).
+// /admin/bookings is the first stop after login now.
 const NAV_ITEMS = [
-  { to: '/admin/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { to: '/admin/bookings', label: 'Bookings', icon: CalendarDays },
   { to: '/admin/settings/team', label: 'Team planning', icon: Users2 },
-  { to: '/admin/quotations', label: 'Quotations', icon: FileText },
   { to: '/admin/accounting/income', label: 'Payments', icon: Wallet },
   { to: '/admin/settings/menu', label: 'Menus', icon: UtensilsCrossed },
   { to: '/admin/settings', label: 'Settings', icon: Settings },
@@ -33,6 +34,7 @@ export default function AdminLayout() {
   const location = useLocation()
   const [drawerBookingId, setDrawerBookingId] = useState(null)
   const [drawerOpen, setDrawerOpen] = useState(false)
+  const [drawerStartInEdit, setDrawerStartInEdit] = useState(false)
   const [bookingsRefreshKey, setBookingsRefreshKey] = useState(0)
   const seasonOn = isSeasonActive()
 
@@ -41,8 +43,9 @@ export default function AdminLayout() {
     navigate('/admin/login')
   }
 
-  const openBookingDrawer = (bookingId) => {
+  const openBookingDrawer = (bookingId, { edit = false } = {}) => {
     setDrawerBookingId(bookingId)
+    setDrawerStartInEdit(edit)
     setDrawerOpen(true)
   }
 
@@ -130,9 +133,10 @@ export default function AdminLayout() {
       </div>
 
       <ErrorBoundary key={drawerBookingId}>
-        <BookingDetailDrawer
+        <BookingDetailModal
           bookingId={drawerBookingId}
           open={drawerOpen}
+          startInEditMode={drawerStartInEdit}
           onClose={closeBookingDrawer}
           onDeleted={handleBookingDeleted}
         />
