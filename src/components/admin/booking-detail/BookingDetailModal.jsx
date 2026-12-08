@@ -1,5 +1,6 @@
 import { useRef } from 'react'
 import { cn } from '../../../lib/utils'
+import { useScrollLock } from '../../../hooks/useScrollLock'
 import BookingDetailContent from './BookingDetailContent'
 
 // Centered modal (not a side drawer) — a dark backdrop, max-width ~920px and
@@ -9,6 +10,7 @@ import BookingDetailContent from './BookingDetailContent'
 // Escape key already use — the dirty state only lives inside that component.
 export default function BookingDetailModal({ bookingId, open, startInEditMode, onClose, onDeleted }) {
   const contentRef = useRef(null)
+  useScrollLock(open)
 
   const handleBackdropClick = () => {
     if (contentRef.current) contentRef.current.requestClose()
@@ -22,7 +24,12 @@ export default function BookingDetailModal({ bookingId, open, startInEditMode, o
         open ? 'opacity-100' : 'opacity-0 pointer-events-none'
       )}
     >
-      <div className="absolute inset-0 bg-black/40" onClick={handleBackdropClick} aria-hidden="true" />
+      <div
+        className="absolute inset-0 bg-black/40"
+        onClick={handleBackdropClick}
+        onTouchMove={(e) => e.preventDefault()}
+        aria-hidden="true"
+      />
       <div
         className="relative z-10 w-full h-full min-[860px]:h-auto min-[860px]:max-h-[85vh] min-[860px]:w-[920px] min-[860px]:max-w-[calc(100vw-3rem)] min-[860px]:rounded-2xl bg-cream shadow-2xl flex flex-col overflow-hidden"
         role="dialog"

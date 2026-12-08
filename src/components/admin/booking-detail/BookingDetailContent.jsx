@@ -555,7 +555,7 @@ const BookingDetailContent = forwardRef(function BookingDetailContent(
         <div className="mt-2">{tabsRow}</div>
       </div>
 
-      <div className="flex-1 overflow-y-auto p-4 space-y-6">{tabContent}</div>
+      <div className="flex-1 overflow-y-auto overscroll-contain p-4 space-y-6">{tabContent}</div>
 
       <div className="shrink-0 border-t border-gold/10 px-4 py-3 bg-warm-white flex justify-end">
         <Button variant="secondary" onClick={requestClose}>

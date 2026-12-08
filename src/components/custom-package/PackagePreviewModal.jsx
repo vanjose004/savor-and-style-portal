@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { X } from 'lucide-react'
 import { buildCustomPackagePDF } from '../../lib/pdf'
 import { BUSINESS } from '../../lib/constants'
+import { useScrollLock } from '../../hooks/useScrollLock'
 import Spinner from '../ui/Spinner'
 import Button from '../ui/Button'
 import MobilePackagePreview from './MobilePackagePreview'
@@ -33,6 +34,7 @@ function isMobileDevice() {
 // isMobileDevice above) — the PDF still builds in the background either way
 // so "Download PDF" always works.
 export default function PackagePreviewModal({ open, onClose, summary }) {
+  useScrollLock(open)
   const [loading, setLoading] = useState(false)
   const [isMobile, setIsMobile] = useState(false)
   const pdfRef = useRef(null) // { doc, filename, blobUrl }
@@ -101,7 +103,11 @@ export default function PackagePreviewModal({ open, onClose, summary }) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-black/50" onClick={handleClose} />
+      <div
+        className="absolute inset-0 bg-black/50"
+        onClick={handleClose}
+        onTouchMove={(e) => e.preventDefault()}
+      />
       <div className="relative bg-warm-white rounded-xl shadow-2xl w-full max-w-3xl h-[88vh] flex flex-col overflow-hidden">
         <div className="flex items-center justify-between px-6 py-4 border-b border-gold/20 shrink-0">
           <h3 className="text-lg font-semibold text-wine">Your Package Preview</h3>
@@ -115,7 +121,7 @@ export default function PackagePreviewModal({ open, onClose, summary }) {
           </button>
         </div>
 
-        <div className="flex-1 min-h-0 bg-cream overflow-y-auto">
+        <div className="flex-1 min-h-0 bg-cream overflow-y-auto overscroll-contain">
           {isMobile ? (
             <MobilePackagePreview summary={summary} />
           ) : loading ? (

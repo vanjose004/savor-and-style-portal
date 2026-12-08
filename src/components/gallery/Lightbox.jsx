@@ -1,9 +1,11 @@
 import { useEffect } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { X, ChevronLeft, ChevronRight } from 'lucide-react'
+import { useScrollLock } from '../../hooks/useScrollLock'
 
 export default function Lightbox({ photos, index, onClose, onNavigate }) {
   const photo = photos[index]
+  useScrollLock(Boolean(photo))
 
   useEffect(() => {
     function handleKeyDown(e) {
@@ -26,6 +28,7 @@ export default function Lightbox({ photos, index, onClose, onNavigate }) {
         transition={{ duration: 0.2 }}
         className="fixed inset-0 z-50 bg-black/90 flex items-center justify-center px-4 py-10"
         onClick={onClose}
+        onTouchMove={(e) => e.preventDefault()}
       >
         <button
           type="button"
