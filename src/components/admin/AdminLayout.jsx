@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
   LayoutDashboard,
   CalendarDays,
@@ -16,6 +16,7 @@ import { useAuth } from '../../hooks/useAuth'
 import { BUSINESS } from '../../lib/constants'
 import { cn } from '../../lib/utils'
 import Logo from '../ui/Logo'
+import ErrorBoundary from '../ui/ErrorBoundary'
 import NotificationBell from './NotificationBell'
 import GlobalSearch from './GlobalSearch'
 import BookingDetailDrawer from './booking-detail/BookingDetailDrawer'
@@ -60,6 +61,7 @@ const NAV_SECTIONS = [
 export default function AdminLayout() {
   const { signOut } = useAuth()
   const navigate = useNavigate()
+  const location = useLocation()
   const [mobileOpen, setMobileOpen] = useState(false)
   const [collapsed, setCollapsed] = useState(() => {
     try {
@@ -213,7 +215,9 @@ export default function AdminLayout() {
         </header>
 
         <main className="flex-1 p-4 pb-20 lg:p-8 lg:pb-8 max-w-[1400px] w-full mx-auto">
-          <Outlet context={{ openBookingDrawer, bookingsRefreshKey }} />
+          <ErrorBoundary key={location.pathname}>
+            <Outlet context={{ openBookingDrawer, bookingsRefreshKey }} />
+          </ErrorBoundary>
         </main>
       </div>
 
@@ -245,12 +249,14 @@ export default function AdminLayout() {
         </nav>
       )}
 
-      <BookingDetailDrawer
-        bookingId={drawerBookingId}
-        open={drawerOpen}
-        onClose={closeBookingDrawer}
-        onDeleted={handleBookingDeleted}
-      />
+      <ErrorBoundary key={drawerBookingId}>
+        <BookingDetailDrawer
+          bookingId={drawerBookingId}
+          open={drawerOpen}
+          onClose={closeBookingDrawer}
+          onDeleted={handleBookingDeleted}
+        />
+      </ErrorBoundary>
     </div>
   )
 }

@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { AuthProvider } from './context/AuthContext'
 import { ToastProvider } from './context/ToastContext'
+import ErrorBoundary from './components/ui/ErrorBoundary'
 import RequireAdmin from './components/admin/RequireAdmin'
 import AdminLayout from './components/admin/AdminLayout'
 import RequireStaff from './components/staff/RequireStaff'
@@ -202,7 +203,14 @@ function App() {
               </Route>
             </Route>
 
-            <Route path="/booking/:access_token" element={<ClientPortal />} />
+            <Route
+              path="/booking/:access_token"
+              element={
+                <ErrorBoundary>
+                  <ClientPortal />
+                </ErrorBoundary>
+              }
+            />
             <Route path="/rsvp/:slug" element={<RsvpPublic />} />
 
             <Route path="/my-event/login" element={<ClientPortalLogin />} />

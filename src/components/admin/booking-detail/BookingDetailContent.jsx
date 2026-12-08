@@ -113,7 +113,7 @@ export default function BookingDetailContent({ bookingId, variant = 'page', onCl
           <Field label="Time" value={booking.event_time ? formatTime(booking.event_time) : '—'} />
           <Field label="Event Motif" value={booking.event_motif || '—'} />
           <Field label="Pax" value={booking.pax ?? '—'} />
-          <Field label="Service Hours" value={booking.service_hours} />
+          <Field label="Service Hours" value={booking.service_hours ?? 0} />
           {booking.menu_package && <Field label="Menu Package" value={booking.menu_package} />}
           <Field label="Client Has Lechon" value={booking.lechon_chopping ? 'Yes' : 'No'} />
           {KIDS_EVENT_TYPES.includes(booking.event_type) && (
