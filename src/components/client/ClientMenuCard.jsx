@@ -3,7 +3,6 @@ import { useForm } from 'react-hook-form'
 import { Plus, UtensilsCrossed } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useToast } from '../../hooks/useToast'
-import Card from '../ui/Card'
 import Button from '../ui/Button'
 import Badge from '../ui/Badge'
 import Select from '../ui/Select'
@@ -140,17 +139,21 @@ export default function ClientMenuCard({ accessToken, menuConfirmed }) {
   }
 
   return (
-    <Card
-      title="Menu"
-      actions={
-        <Button variant="secondary" size="sm" onClick={() => setModalOpen(true)}>
+    <div className="rounded-xl bg-client-card border border-client-line p-4 sm:p-5">
+      <div className="flex items-center justify-between gap-3 mb-4">
+        <h2 className="font-heading text-lg font-bold text-text-dark">Menu</h2>
+        <button
+          type="button"
+          onClick={() => setModalOpen(true)}
+          className="inline-flex items-center gap-1.5 min-h-11 px-4 rounded-lg border border-client-maroon text-client-maroon text-sm font-medium hover:bg-client-maroon/5 transition-colors"
+        >
           <Plus className="w-4 h-4" />
-          Suggest a Dish
-        </Button>
-      }
-    >
+          Suggest a dish
+        </button>
+      </div>
+
       {!menuConfirmed && (
-        <div className="rounded-lg bg-warning/10 text-warning text-sm px-3 py-2 mb-3">
+        <div className="rounded-lg bg-client-pill text-client-gold-deep text-sm px-3 py-2 mb-3">
           Menu pending confirmation. Your caterer will finalize the menu before your event.
         </div>
       )}
@@ -162,10 +165,10 @@ export default function ClientMenuCard({ accessToken, menuConfirmed }) {
       ) : confirmed.length === 0 ? (
         <EmptyState icon={UtensilsCrossed} title="No dishes yet" description="Your confirmed menu will appear here once finalized." />
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
           {grouped.map(({ category, dishes }) => (
-            <div key={category}>
-              <p className="text-sm font-semibold text-wine mb-1">{category}</p>
+            <div key={category} className="rounded-lg bg-client-tile p-3">
+              <p className="text-sm font-semibold text-client-maroon mb-1">{category}</p>
               <ul className="text-sm text-text-dark space-y-0.5">
                 {dishes.map((dish) => (
                   <li key={dish.id}>{dish.dish_name}</li>
@@ -177,8 +180,8 @@ export default function ClientMenuCard({ accessToken, menuConfirmed }) {
       )}
 
       {ownSuggestions.length > 0 && (
-        <div className="mt-5 pt-5 border-t border-gold/10">
-          <p className="text-sm font-semibold text-wine mb-2">Your Suggestions</p>
+        <div className="mt-5 pt-5 border-t border-client-line">
+          <p className="text-sm font-semibold text-client-maroon mb-2">Your Suggestions</p>
           <ul className="space-y-2">
             {ownSuggestions.map((item) => (
               <li key={item.id} className="flex items-center gap-2 text-sm text-text-dark">
@@ -196,6 +199,6 @@ export default function ClientMenuCard({ accessToken, menuConfirmed }) {
         onSubmit={handleSubmitSuggestion}
         submitting={submitting}
       />
-    </Card>
+    </div>
   )
 }
