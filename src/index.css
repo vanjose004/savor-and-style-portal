@@ -16,6 +16,47 @@
   /* Typography */
   --font-heading: "Playfair Display", serif;
   --font-body: "Inter", sans-serif;
+
+  /* ───────────────────────────────────────────────────────────────────
+     Redesign tokens (redesign-christmas branch) — the admin Bookings
+     redesign and the client booking page are being re-skinned with their
+     own dedicated palettes below, layered on top of (not replacing) the
+     brand tokens above. Every other admin page keeps using the brand
+     tokens above unchanged until it gets redesigned in a later phase.
+     ─────────────────────────────────────────────────────────────────── */
+
+  /* Admin — Bookings redesign palette */
+  --color-admin-bg: #f6efdf;
+  --color-admin-surface: #fffdf8;
+  --color-admin-line: #e4d9c0;
+  --color-admin-ink: #2a2823;
+  --color-admin-muted: #6b6454;
+  --color-admin-primary: #3c5a40;
+  --color-admin-primary-soft: #e3ebdd;
+  --color-admin-primary-ink: #2f4a33;
+  --color-admin-warn-bg: #fbe9df;
+  --color-admin-warn-ink: #8a3a18;
+  --color-admin-tentative-bg: #f7ebc6;
+  --color-admin-tentative-ink: #6f4f0a;
+  --font-admin-heading: "Fraunces", serif;
+  --radius-admin-sm: 10px;
+  --radius-admin-md: 12px;
+  --radius-admin-lg: 16px;
+
+  /* Client — booking page palette (maroon/gold matches the existing
+     --color-wine/--color-gold today; kept as its own named set per the
+     redesign spec in case the two are ever allowed to diverge). */
+  --color-client-maroon: #722f37;
+  --color-client-maroon-deep: #5e2430;
+  --color-client-cream: #f6efdf;
+  --color-client-card: #fffdf8;
+  --color-client-tile: #f8f1e1;
+  --color-client-line: #efe4cd;
+  --color-client-gold: #e8c98a;
+  --color-client-gold-deep: #b98b3e;
+  --color-client-green: #2f6b4f;
+  --color-client-paid-soft: #ddebe2;
+  --color-client-pill: #f3e3c3;
 }
 
 html {
