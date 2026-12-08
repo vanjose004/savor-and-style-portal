@@ -7,7 +7,7 @@ import Select from '../../ui/Select'
 import Input from '../../ui/Input'
 import { STAFF_ROLE_LABELS } from '../../../lib/constants'
 
-export default function EventLogisticsCard({ booking, hasCatering = true, onChange }) {
+export default function EventLogisticsCard({ booking, hasCatering = true, onChange, onDirtyChange }) {
   const { showToast } = useToast()
   const [staffOptions, setStaffOptions] = useState([])
   const [captainId, setCaptainId] = useState(booking.captain_id ?? '')
@@ -53,6 +53,10 @@ export default function EventLogisticsCard({ booking, hasCatering = true, onChan
   }
 
   const dirty = captainId !== (booking.captain_id ?? '') || buffetTime !== (booking.buffet_time?.slice(0, 5) ?? '')
+
+  useEffect(() => {
+    onDirtyChange?.(dirty)
+  }, [dirty, onDirtyChange])
 
   return (
     <Card title="Event Logistics">

@@ -34,6 +34,7 @@ import Reports from './pages/admin/Reports'
 import Settings from './pages/admin/Settings'
 import SettingsLayout from './components/admin/settings/SettingsLayout'
 import AddonCatalog from './pages/admin/AddonCatalog'
+import Quotations from './pages/admin/Quotations'
 import AccountingLayout from './components/admin/accounting/AccountingLayout'
 import AccountingDashboard from './pages/admin/accounting/AccountingDashboard'
 import AccountingIncome from './pages/admin/accounting/Income'
@@ -164,6 +165,7 @@ function App() {
                   <Route path="team" element={<StaffManagement />} />
                 </Route>
                 <Route path="/admin/addon-catalog" element={<AddonCatalog />} />
+                <Route path="/admin/quotations" element={<Quotations />} />
                 <Route path="/admin/accounting" element={<AccountingLayout />}>
                   <Route index element={<AccountingDashboard />} />
                   <Route path="income" element={<AccountingIncome />} />
