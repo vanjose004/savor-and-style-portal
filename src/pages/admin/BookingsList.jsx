@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useOutletContext } from 'react-router-dom'
-import { Plus, Pencil, Users, AlertTriangle, CalendarDays, Search } from 'lucide-react'
+import { Plus, Pencil, Users, AlertTriangle, CalendarDays, Search, LayoutGrid, Table2 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useToast } from '../../hooks/useToast'
 import { nowInManila } from '../../config/season'
@@ -9,6 +9,7 @@ import Spinner from '../../components/ui/Spinner'
 import EmptyState from '../../components/ui/EmptyState'
 import ErrorBanner from '../../components/ui/ErrorBanner'
 import { cn, formatTime } from '../../lib/utils'
+import BookingsTableView from './BookingsTableView'
 
 // Strips accents/diacritics and lowercases, so search is both case- and
 // accent-insensitive (e.g. "jose" matches "José").
@@ -270,6 +271,7 @@ export default function BookingsList() {
   const [searchInput, setSearchInput] = useState('')
   const [search, setSearch] = useState('')
   const [activeTab, setActiveTab] = useState('upcoming')
+  const [viewMode, setViewMode] = useState('card')
 
   useEffect(() => {
     const timeout = setTimeout(() => setSearch(searchInput.trim()), 250)
@@ -282,7 +284,7 @@ export default function BookingsList() {
     const { data, error } = await supabase
       .from('bookings')
       .select(
-        'id, booking_code, event_date, event_time, event_type, event_motif, venue, pax, status, special_requests, package_tier, clients(name, phone), event_assignments(staff_id, staff:staff(name))'
+        'id, booking_code, event_date, event_time, buffet_time, event_type, event_motif, venue, pax, status, services, special_requests, package_tier, total_amount, balance, captain_id, captain:staff(name), clients(name, phone), booking_menu_items(dish_name, status), event_assignments(staff_id, staff:staff(name))'
       )
       .order('event_date', { ascending: true })
 
@@ -363,18 +365,54 @@ export default function BookingsList() {
     <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <h1 className="font-admin-heading text-2xl font-bold text-admin-ink">Bookings</h1>
-        <Link
-          to="/admin/bookings/new"
-          className="inline-flex items-center justify-center gap-2 min-h-11 px-4 rounded-admin-md bg-admin-primary text-white text-sm font-semibold hover:bg-admin-primary-ink transition-colors"
-        >
-          <Plus className="w-4 h-4" />
-          New booking
-        </Link>
+        <div className="flex items-center gap-2">
+          <div className="inline-flex rounded-admin-md border border-admin-line p-0.5 bg-admin-surface">
+            <button
+              type="button"
+              onClick={() => setViewMode('card')}
+              aria-label="Card view"
+              className={cn(
+                'inline-flex items-center gap-1.5 min-h-10 px-3 rounded-admin-sm text-sm font-medium transition-colors',
+                viewMode === 'card' ? 'bg-admin-primary text-white' : 'text-admin-muted hover:text-admin-ink'
+              )}
+            >
+              <LayoutGrid className="w-4 h-4" />
+              Card
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('table')}
+              aria-label="Table view"
+              className={cn(
+                'inline-flex items-center gap-1.5 min-h-10 px-3 rounded-admin-sm text-sm font-medium transition-colors',
+                viewMode === 'table' ? 'bg-admin-primary text-white' : 'text-admin-muted hover:text-admin-ink'
+              )}
+            >
+              <Table2 className="w-4 h-4" />
+              Table
+            </button>
+          </div>
+          <Link
+            to="/admin/bookings/new"
+            className="inline-flex items-center justify-center gap-2 min-h-11 px-4 rounded-admin-md bg-admin-primary text-white text-sm font-semibold hover:bg-admin-primary-ink transition-colors"
+          >
+            <Plus className="w-4 h-4" />
+            New booking
+          </Link>
+        </div>
       </div>
 
       {loadError && <ErrorBanner message={loadError} onRetry={load} />}
 
-      {loading ? (
+      {viewMode === 'table' ? (
+        <BookingsTableView
+          bookings={bookings}
+          loading={loading}
+          loadError={loadError}
+          onReload={load}
+          openBookingDrawer={openBookingDrawer}
+        />
+      ) : loading ? (
         <div className="flex items-center justify-center py-24">
           <Spinner className="w-8 h-8" />
         </div>

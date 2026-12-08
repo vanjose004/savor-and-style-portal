@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { X, Pencil, Trash2, Users2 } from 'lucide-react'
+import { X, Pencil, Trash2 } from 'lucide-react'
 import { supabase } from '../../../lib/supabase'
 import { useToast } from '../../../hooks/useToast'
 import Card from '../../ui/Card'
@@ -25,6 +25,8 @@ import InternalNotesCard from './InternalNotesCard'
 import ClientPortalCard from './ClientPortalCard'
 import WeddingPortalCard from './WeddingPortalCard'
 import EventCheckinQRCard from './EventCheckinQRCard'
+import StaffAssignmentsSection from './StaffAssignmentsSection'
+import ChecklistSection from './ChecklistSection'
 
 const TABS = [
   { key: 'details', label: 'Details' },
@@ -286,16 +288,11 @@ export default function BookingDetailContent({ bookingId, variant = 'page', onCl
     </>
   )
 
-  // Staff assignment/checklist management isn't moved into this tab yet —
-  // deliberately a placeholder per the redesign scope, not a dropped feature;
-  // the existing StaffAssignmentsSection/ChecklistSection components still
-  // exist and still work, they're just not wired into this drawer right now.
   const teamTab = (
-    <div className="flex flex-col items-center justify-center text-center py-12 px-4">
-      <Users2 className="w-10 h-10 text-gold mb-3" />
-      <h3 className="text-base font-semibold text-wine mb-1">Coming soon</h3>
-      <p className="text-sm text-text-muted max-w-sm">Team assignment and checklist management will live here.</p>
-    </div>
+    <>
+      <StaffAssignmentsSection bookingId={booking.id} />
+      <ChecklistSection bookingId={booking.id} />
+    </>
   )
 
   const tabContent = { details: detailsTab, menu: menuTab, payments: paymentsTab, team: teamTab }[activeTab]
