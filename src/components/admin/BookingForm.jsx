@@ -116,7 +116,17 @@ export default function BookingForm({
   const hasCatering = Array.isArray(services) && services.includes('catering')
 
   const handleFormSubmit = handleSubmit(async (values) => {
-    const result = await onSubmit(values)
+    // `status` is always present in react-hook-form's values (it's part of
+    // this hook's own `defaultValues` baseline above) even when `embedded`
+    // never registers an input for it — react-hook-form includes every
+    // defaultValues key in the submitted data regardless of registration.
+    // splitBookingFormValues() only forwards `status` when it's not
+    // `undefined`, so leaving the baseline `'pending'` in here would silently
+    // revert a confirmed/completed booking's status on every embedded save.
+    // Delete it so an embedded submit can never carry a status at all — only
+    // the modal header's own Status select writes that column.
+    const payload = embedded ? { ...values, status: undefined } : values
+    const result = await onSubmit(payload)
     if (result !== false) clearDraft()
   })
 
