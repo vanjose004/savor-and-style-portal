@@ -3,7 +3,8 @@ import { Receipt, CheckCircle2 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import Spinner from '../ui/Spinner'
 import EmptyState from '../ui/EmptyState'
-import { formatCurrency, formatDateTime, getPaymentProgress } from '../../lib/utils'
+import { formatCurrency, formatDateTime } from '../../lib/utils'
+import { getPaymentSummary } from '../../lib/payments'
 import { PAYMENT_TYPE_LABELS } from '../../lib/constants'
 
 export default function PaymentStatusCard({ accessToken, booking }) {
@@ -28,8 +29,11 @@ export default function PaymentStatusCard({ accessToken, booking }) {
     }
   }, [accessToken])
 
-  const { paid, remaining, percent } = getPaymentProgress(booking.total_amount, booking.balance)
-  const fullyPaid = Number(booking.total_amount) > 0 && remaining <= 0
+  const summary = getPaymentSummary(booking, payments)
+  const paid = summary.totalPaid
+  const remaining = summary.remainingBalance
+  const percent = summary.totalAmount > 0 ? Math.min(Math.round((paid / summary.totalAmount) * 100), 100) : 0
+  const fullyPaid = summary.status === 'FULLY PAID'
 
   return (
     <div className="rounded-xl bg-client-card border border-client-line p-4 sm:p-5">

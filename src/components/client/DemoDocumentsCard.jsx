@@ -82,7 +82,12 @@ export default function DemoDocumentsCard() {
 
       {showPrint && (
         <PrintPortal onDone={() => setShowPrint(false)}>
-          <BookingDocument booking={DEMO_BOOKING} menuItems={DEMO_MENU_ITEMS_DETAILED} payments={[]} watermark />
+          <BookingDocument
+            booking={DEMO_BOOKING}
+            menuItems={DEMO_MENU_ITEMS_DETAILED}
+            payments={[DEMO_PAYMENT]}
+            watermark
+          />
         </PrintPortal>
       )}
     </div>
