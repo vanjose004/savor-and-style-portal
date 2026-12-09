@@ -99,3 +99,17 @@ export function getPaymentMilestones(booking, payments = []) {
 
   return { ...summary, reservationFee, downpaymentTarget, additionalDownpayment, balanceAtEvent, milestones }
 }
+
+/**
+ * A negative `remainingBalance` means the client has overpaid — showing
+ * that as e.g. "-₱1,000.00" reads as a debt, the opposite of what it means.
+ * Callers should render `label` next to their own currency formatter
+ * applied to `amount` (always non-negative), e.g.
+ * `formatPeso(getRemainingBalanceDisplay(remainingBalance).amount)`.
+ */
+export function getRemainingBalanceDisplay(remainingBalance) {
+  if (remainingBalance < 0) {
+    return { label: 'Overpaid / Credit', amount: Math.abs(remainingBalance) }
+  }
+  return { label: 'Remaining Balance', amount: remainingBalance }
+}

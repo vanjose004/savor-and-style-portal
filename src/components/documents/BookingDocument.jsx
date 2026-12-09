@@ -1,6 +1,6 @@
 import { BUSINESS } from '../../lib/constants'
 import { formatDate, formatTime } from '../../lib/utils'
-import { getPaymentMilestones } from '../../lib/payments'
+import { getPaymentMilestones, getRemainingBalanceDisplay } from '../../lib/payments'
 import { nowInManila } from '../../config/season'
 
 // Reproduces references/contract/portal-contract-reference/contract-reference.html
@@ -227,6 +227,7 @@ function StatusPill({ children, color }) {
 // arbitrarily with the number of payments received.
 function PaymentScheduleAndHistory({ milestones }) {
   const asOfLabel = nowInManila().toLocaleDateString('en-PH', { year: 'numeric', month: 'long', day: 'numeric' })
+  const remainingBalanceDisplay = getRemainingBalanceDisplay(milestones.remainingBalance)
 
   return (
     <>
@@ -298,7 +299,7 @@ function PaymentScheduleAndHistory({ milestones }) {
 
       <div className="g" style={{ gridTemplateColumns: 'repeat(3,minmax(0,1fr))', paddingTop: 2 }}>
         <Field label="Total Paid (₱)" value={formatPeso(milestones.totalPaid)} />
-        <Field label="Remaining Balance (₱)" value={formatPeso(milestones.remainingBalance)} />
+        <Field label={`${remainingBalanceDisplay.label} (₱)`} value={formatPeso(remainingBalanceDisplay.amount)} />
         <Field
           label="Balance Due Date"
           value={milestones.balanceDueDate ? formatDate(milestones.balanceDueDate) : ''}

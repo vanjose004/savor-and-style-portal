@@ -4,7 +4,7 @@ import { supabase } from '../../lib/supabase'
 import Spinner from '../ui/Spinner'
 import EmptyState from '../ui/EmptyState'
 import { formatCurrency, formatDateTime } from '../../lib/utils'
-import { getPaymentMilestones } from '../../lib/payments'
+import { getPaymentMilestones, getRemainingBalanceDisplay } from '../../lib/payments'
 import { PAYMENT_TYPE_LABELS } from '../../lib/constants'
 
 export default function PaymentStatusCard({ accessToken, booking }) {
@@ -31,7 +31,8 @@ export default function PaymentStatusCard({ accessToken, booking }) {
 
   const milestones = getPaymentMilestones(booking, payments)
   const paid = milestones.totalPaid
-  const remaining = milestones.remainingBalance
+  const remainingBalanceDisplay = getRemainingBalanceDisplay(milestones.remainingBalance)
+  const isOverpaid = milestones.remainingBalance < 0
   const percent = milestones.totalAmount > 0 ? Math.min(Math.round((paid / milestones.totalAmount) * 100), 100) : 0
   const fullyPaid = milestones.status === 'FULLY PAID'
 
@@ -57,8 +58,10 @@ export default function PaymentStatusCard({ accessToken, booking }) {
           <p className="font-semibold text-client-green">{formatCurrency(paid)}</p>
         </div>
         <div>
-          <p className="text-text-muted">Balance</p>
-          <p className="font-semibold text-client-maroon">{formatCurrency(remaining)}</p>
+          <p className="text-text-muted">{remainingBalanceDisplay.label}</p>
+          <p className={`font-semibold ${isOverpaid ? 'text-client-green' : 'text-client-maroon'}`}>
+            {formatCurrency(remainingBalanceDisplay.amount)}
+          </p>
         </div>
       </div>
 
