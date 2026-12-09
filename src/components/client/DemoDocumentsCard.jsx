@@ -1,15 +1,13 @@
 import { useState } from 'react'
-import { FileSignature, Receipt, Download, Eye, Printer } from 'lucide-react'
+import { FileSignature, Receipt, Download, Eye } from 'lucide-react'
 import { formatCurrency, formatDateTime } from '../../lib/utils'
 import { PAYMENT_TYPE_LABELS } from '../../lib/constants'
 import { generateAcknowledgementReceiptPDF } from '../../lib/pdf'
-import BookingDocument from '../documents/BookingDocument'
-import PrintPortal from '../documents/PrintPortal'
+import ContractDownloadButtons from './ContractDownloadButtons'
 import { DEMO_BOOKING, DEMO_MENU_ITEMS_DETAILED, DEMO_PAYMENT } from '../../lib/demoBooking'
 
 export default function DemoDocumentsCard() {
   const [generatingId, setGeneratingId] = useState(null)
-  const [showPrint, setShowPrint] = useState(false)
 
   const handleGenerate = async (id, generate) => {
     setGeneratingId(id)
@@ -26,14 +24,12 @@ export default function DemoDocumentsCard() {
             <FileSignature className="w-4 h-4 text-client-maroon shrink-0" />
             Booking Form &amp; Contract (Sample)
           </div>
-          <button
-            type="button"
-            onClick={() => setShowPrint(true)}
-            className="inline-flex items-center justify-center gap-1.5 min-h-11 px-4 rounded-lg bg-client-maroon text-white text-sm font-medium hover:bg-client-maroon-deep transition-colors shrink-0"
-          >
-            <Printer className="w-4 h-4" />
-            Print / Download PDF
-          </button>
+          <ContractDownloadButtons
+            booking={DEMO_BOOKING}
+            menuItems={DEMO_MENU_ITEMS_DETAILED}
+            payments={[DEMO_PAYMENT]}
+            watermark
+          />
         </li>
 
         <li className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 py-3">
@@ -79,17 +75,6 @@ export default function DemoDocumentsCard() {
           </div>
         </li>
       </ul>
-
-      {showPrint && (
-        <PrintPortal onDone={() => setShowPrint(false)}>
-          <BookingDocument
-            booking={DEMO_BOOKING}
-            menuItems={DEMO_MENU_ITEMS_DETAILED}
-            payments={[DEMO_PAYMENT]}
-            watermark
-          />
-        </PrintPortal>
-      )}
     </div>
   )
 }
