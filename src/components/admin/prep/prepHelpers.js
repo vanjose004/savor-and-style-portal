@@ -54,11 +54,13 @@ function getAllStaffForEvent(booking) {
 }
 
 /**
- * Flags every pair of same-day events whose time windows overlap — always,
- * per spec ("magkapatong ang oras") — and separately notes if they also
- * share an assigned person ("iisang tao ang nakatalaga sa dalawa"). A
- * conflict with an empty `sharedNames` is a pure time overlap with no
- * shared staff; one with names is both.
+ * Flags same-day event pairs that overlap in time AND share an assigned
+ * person (captain_id or event_assignments) — a pure time overlap with no
+ * shared staff is not a conflict worth a banner for (two events on
+ * different crews can run at the same time with no problem), matching the
+ * same bar the Table tab's own findConflicts() in BookingsList.jsx already
+ * uses. Extended here to also catch captain_id collisions, which that
+ * version doesn't check (only event_assignments).
  */
 export function findDayConflicts(events) {
   const conflicts = []
@@ -76,7 +78,9 @@ export function findDayConflicts(events) {
         .map((id) => aStaff.get(id))
         .filter(Boolean)
 
-      conflicts.push({ a, b, sharedNames })
+      if (sharedNames.length > 0) {
+        conflicts.push({ a, b, sharedNames })
+      }
     }
   }
   return conflicts
@@ -170,8 +174,9 @@ export function buildCopySummaryText({ dateStr, events, combinedMenu, conflicts 
   if (conflicts.length > 0) {
     lines.push('', 'WARNINGS')
     for (const c of conflicts) {
-      const base = `${c.a.clients?.name ?? 'An event'} and ${c.b.clients?.name ?? 'another event'} overlap in time`
-      lines.push(c.sharedNames.length > 0 ? `- ${base} (${c.sharedNames.join(', ')} assigned to both)` : `- ${base}`)
+      lines.push(
+        `- ${c.a.clients?.name ?? 'An event'} and ${c.b.clients?.name ?? 'another event'} overlap in time (${c.sharedNames.join(', ')} assigned to both)`
+      )
     }
   }
 
