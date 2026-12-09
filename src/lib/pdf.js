@@ -1,5 +1,6 @@
 ﻿import { jsPDF } from 'jspdf'
 import autoTable from 'jspdf-autotable'
+import html2canvas from 'html2canvas'
 import { BUSINESS, PAYMENT_TYPE_LABELS, STAFF_ROLE_LABELS, CREDIT_CARD_FEE_RATE } from './constants'
 import { formatDate, formatDateTime } from './utils'
 import { CATERING_BUNDLED_DISHES, CATERING_INCLUSIONS } from './customPackage'
@@ -688,4 +689,35 @@ export async function buildCustomPackagePDF({
 
   const today = new Date().toISOString().slice(0, 10)
   return { doc, filename: `SavorAndStyle_Package_Summary_${today}.pdf` }
+}
+
+// Unlike the hand-drawn PDFs above, BookingDocument.jsx is a full HTML/CSS
+// document (contract terms, tables, checkboxes, the Statement of Account) —
+// re-implementing that with jsPDF's primitive drawing calls would just be a
+// second copy that drifts from the real one. Instead, rasterize each of its
+// already-Letter-sized `.pg` page divs (816x1056px = 8.5x11in @ 96dpi) with
+// html2canvas and lay each one down as its own page — same look as the
+// printed/on-screen version, as a real downloadable file. `containerEl` is
+// expected to come from PdfCapturePortal, which has already waited for
+// fonts/paint before calling back.
+export async function generateBookingDocumentPDF(containerEl) {
+  const pages = containerEl.querySelectorAll('.pg')
+  if (pages.length === 0) {
+    throw new Error('Nothing to export — the document has no pages.')
+  }
+
+  const doc = new jsPDF({ unit: 'in', format: 'letter', compress: true })
+
+  for (let i = 0; i < pages.length; i++) {
+    const canvas = await html2canvas(pages[i], { scale: 2, backgroundColor: '#ffffff', useCORS: true })
+    // JPEG at high quality, not PNG — PNG at this resolution produced a
+    // ~60MB file for 6 pages (uncompressible raster text at 2x scale),
+    // impractical to download/share on a phone. JPEG's text fringing is
+    // negligible at quality 0.92 and 2x scale; the size drop is enormous.
+    const imageData = canvas.toDataURL('image/jpeg', 0.92)
+    if (i > 0) doc.addPage()
+    doc.addImage(imageData, 'JPEG', 0, 0, 8.5, 11)
+  }
+
+  return doc
 }

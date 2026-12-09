@@ -1,19 +1,17 @@
 import { useEffect, useState } from 'react'
-import { FileSignature, Receipt, Download, Eye, Printer } from 'lucide-react'
+import { FileSignature, Receipt, Download, Eye } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import Spinner from '../ui/Spinner'
 import { formatCurrency, formatDateTime } from '../../lib/utils'
 import { PAYMENT_TYPE_LABELS } from '../../lib/constants'
 import { generateAcknowledgementReceiptPDF } from '../../lib/pdf'
-import BookingDocument from '../documents/BookingDocument'
-import PrintPortal from '../documents/PrintPortal'
+import ContractDownloadButtons from './ContractDownloadButtons'
 
 export default function DocumentsCard({ accessToken, booking }) {
   const [menuItems, setMenuItems] = useState([])
   const [payments, setPayments] = useState([])
   const [loading, setLoading] = useState(true)
   const [generatingId, setGeneratingId] = useState(null)
-  const [showPrint, setShowPrint] = useState(false)
 
   useEffect(() => {
     let cancelled = false
@@ -62,14 +60,7 @@ export default function DocumentsCard({ accessToken, booking }) {
             <FileSignature className="w-4 h-4 text-client-maroon shrink-0" />
             Booking Form &amp; Contract
           </div>
-          <button
-            type="button"
-            onClick={() => setShowPrint(true)}
-            className="inline-flex items-center justify-center gap-1.5 min-h-11 px-4 rounded-lg bg-client-maroon text-white text-sm font-medium hover:bg-client-maroon-deep transition-colors shrink-0"
-          >
-            <Printer className="w-4 h-4" />
-            Print / Download PDF
-          </button>
+          <ContractDownloadButtons booking={booking} menuItems={menuItems} payments={payments} />
         </li>
 
         {payments.map((payment) => (
@@ -111,12 +102,6 @@ export default function DocumentsCard({ accessToken, booking }) {
           </li>
         ))}
       </ul>
-
-      {showPrint && (
-        <PrintPortal onDone={() => setShowPrint(false)}>
-          <BookingDocument booking={booking} menuItems={menuItems} payments={payments} />
-        </PrintPortal>
-      )}
     </div>
   )
 }
