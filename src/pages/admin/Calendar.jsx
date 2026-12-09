@@ -80,7 +80,7 @@ export default function Calendar() {
       const [bookingsRes, entriesRes] = await Promise.all([
         supabase
           .from('bookings')
-          .select('id, event_type, event_date, status, clients(name)')
+          .select('id, event_type, event_date, event_time, status, clients(name)')
           .gte('event_date', start)
           .lte('event_date', end),
         supabase
@@ -116,6 +116,12 @@ export default function Calendar() {
     }
     for (const e of entries) {
       ;(map[e.entry_date] ??= { bookings: [], entries: [] }).entries.push(e)
+    }
+    // No time set sorts first (empty string < any 'HH:MM:SS') — an
+    // undated/all-day item reads more naturally at the top of the day.
+    for (const day of Object.values(map)) {
+      day.bookings.sort((a, b) => (a.event_time ?? '').localeCompare(b.event_time ?? ''))
+      day.entries.sort((a, b) => (a.entry_time ?? '').localeCompare(b.entry_time ?? ''))
     }
     return map
   }, [bookings, entries])
@@ -228,22 +234,29 @@ export default function Calendar() {
                 const dayData = byDate[iso]
                 const isCurrentMonth = date.getMonth() === currentMonth
                 const isToday = iso === todayISO
-                const dots = [
-                  ...(dayData?.bookings.map((b) => BOOKING_STATUS_DOT[b.status] ?? 'bg-text-muted') ?? []),
-                  ...(dayData?.entries.map((en) => ENTRY_TYPE_DOT[en.type] ?? 'bg-text-muted') ?? []),
-                ]
-                const chips = [
+
+                // One combined, time-sorted list — the single source for both
+                // the mobile dots and the desktop named chips, so "which 3
+                // show" and "is there a +N more" can never disagree between
+                // the two layouts. `localeCompare` on the two already
+                // per-day-sorted arrays below is a straightforward merge.
+                const items = [
                   ...(dayData?.bookings.map((b) => ({
                     key: `b-${b.id}`,
+                    time: b.event_time ?? '',
                     label: b.clients?.name ?? b.event_type,
-                    color: BOOKING_STATUS_DOT[b.status],
+                    color: BOOKING_STATUS_DOT[b.status] ?? 'bg-text-muted',
                   })) ?? []),
                   ...(dayData?.entries.map((en) => ({
                     key: `e-${en.id}`,
+                    time: en.entry_time ?? '',
                     label: en.title,
-                    color: ENTRY_TYPE_DOT[en.type],
+                    color: ENTRY_TYPE_DOT[en.type] ?? 'bg-text-muted',
                   })) ?? []),
-                ]
+                ].sort((a, b) => a.time.localeCompare(b.time))
+
+                const visibleItems = items.slice(0, 3)
+                const moreCount = items.length - visibleItems.length
 
                 return (
                   <button
@@ -251,30 +264,37 @@ export default function Calendar() {
                     type="button"
                     onClick={() => openDay(date)}
                     className={cn(
-                      'aspect-square sm:aspect-auto sm:h-24 rounded-lg border p-1.5 sm:p-2 text-left flex flex-col gap-1 transition-colors hover:bg-cream',
+                      'aspect-square sm:aspect-auto sm:min-h-28 rounded-lg border p-1.5 sm:p-2 text-left flex flex-col gap-1 transition-colors hover:bg-cream',
                       isCurrentMonth ? 'border-gold/20 bg-warm-white' : 'border-transparent bg-cream/40 text-text-muted/60',
                       isToday && 'ring-2 ring-wine'
                     )}
                   >
-                    <span className={cn('text-xs sm:text-sm font-medium', isToday && 'text-wine font-bold')}>
-                      {date.getDate()}
-                    </span>
+                    <div className="flex items-center justify-between gap-1">
+                      <span className={cn('text-xs sm:text-sm font-medium', isToday && 'text-wine font-bold')}>
+                        {date.getDate()}
+                      </span>
+                      {items.length > 0 && (
+                        <span className="shrink-0 text-[10px] sm:text-[11px] font-semibold leading-none px-1.5 py-0.5 rounded-full bg-wine/10 text-wine">
+                          {items.length}
+                        </span>
+                      )}
+                    </div>
 
                     <div className="flex flex-wrap gap-1 sm:hidden">
-                      {dots.slice(0, 4).map((color, i) => (
-                        <span key={i} className={cn('w-1.5 h-1.5 rounded-full', color)} />
+                      {items.slice(0, 4).map((item) => (
+                        <span key={item.key} className={cn('w-1.5 h-1.5 rounded-full', item.color)} />
                       ))}
                     </div>
 
-                    <div className="hidden sm:flex sm:flex-col gap-0.5 overflow-hidden">
-                      {chips.slice(0, 3).map((item) => (
+                    <div className="hidden sm:flex sm:flex-col gap-0.5">
+                      {visibleItems.map((item) => (
                         <span key={item.key} className="flex items-center gap-1 text-[11px] text-text-dark">
-                          <span className={cn('w-1.5 h-1.5 rounded-full shrink-0', item.color ?? 'bg-text-muted')} />
+                          <span className={cn('w-1.5 h-1.5 rounded-full shrink-0', item.color)} />
                           <span className="truncate">{item.label}</span>
                         </span>
                       ))}
-                      {chips.length > 3 && (
-                        <span className="text-[11px] text-text-muted">+{chips.length - 3} more</span>
+                      {moreCount > 0 && (
+                        <span className="text-[11px] font-medium text-wine">+{moreCount} more</span>
                       )}
                     </div>
                   </button>
@@ -300,6 +320,7 @@ export default function Calendar() {
                   className="w-full flex items-center justify-between gap-2 rounded-lg border border-gold/20 px-3 py-2 hover:bg-cream transition-colors text-left"
                 >
                   <span className="text-sm text-text-dark truncate">
+                    {b.event_time && <span className="text-text-muted">{formatTime(b.event_time)} · </span>}
                     {b.clients?.name ?? 'Unknown client'} · {b.event_type}
                   </span>
                   <span className={cn('w-2 h-2 rounded-full shrink-0', BOOKING_STATUS_DOT[b.status])} />
