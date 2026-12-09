@@ -388,7 +388,7 @@ const BookingDetailContent = forwardRef(function BookingDetailContent(
   const detailsTab = mode === 'edit' ? detailsEditContent : detailsViewContent
 
   const menuTab = hasCatering ? (
-    <MenuSection bookingId={booking.id} menuConfirmed={booking.menu_confirmed} onChange={loadBooking} />
+    <MenuSection booking={booking} menuConfirmed={booking.menu_confirmed} onChange={loadBooking} />
   ) : (
     <p className="text-sm text-text-muted">This booking doesn't include catering, so there's no menu to confirm.</p>
   )
