@@ -50,3 +50,52 @@ export function getPaymentSummary(booking, payments = []) {
     payments: sortedPayments,
   }
 }
+
+/**
+ * Builds on getPaymentSummary() with the three contractual payment
+ * milestones (Reservation Fee, Additional Downpayment, Balance) and whether
+ * each has actually been paid, based on the same `totalPaid` figure — so the
+ * printed contract, the Statement of Account, and the client portal always
+ * agree on which milestones are cleared.
+ *
+ * The Reservation Fee and the 50% Downpayment are both contract *terms*
+ * (flat amounts from the agreed schedule), not separate running totals —
+ * the Reservation Fee is part of, not additional to, the 50% Downpayment.
+ * "Additional Downpayment" is simply what's left of that 50% after the
+ * reservation fee, so Reservation + Additional Downpayment always equals
+ * the 50% Downpayment target, and all three milestones always sum to the
+ * total contract cost.
+ */
+export function getPaymentMilestones(booking, payments = []) {
+  const summary = getPaymentSummary(booking, payments)
+  const reservationFee = Number(booking?.reservation_fee) || 0
+  const downpaymentTarget = summary.totalAmount * 0.5
+  const additionalDownpayment = Math.max(downpaymentTarget - reservationFee, 0)
+  const balanceAtEvent = Math.max(summary.totalAmount - downpaymentTarget, 0)
+
+  const milestones = [
+    {
+      key: 'reservation',
+      label: 'Reservation Fee',
+      amount: reservationFee,
+      due: 'Upon signing this contract',
+      paid: summary.totalPaid >= reservationFee,
+    },
+    {
+      key: 'downpayment',
+      label: 'Additional Downpayment',
+      amount: additionalDownpayment,
+      due: '2–3 weeks before the event',
+      paid: summary.totalPaid >= downpaymentTarget,
+    },
+    {
+      key: 'balance',
+      label: 'Balance',
+      amount: balanceAtEvent,
+      due: 'On or before the event day',
+      paid: summary.remainingBalance <= 0,
+    },
+  ]
+
+  return { ...summary, reservationFee, downpaymentTarget, additionalDownpayment, balanceAtEvent, milestones }
+}

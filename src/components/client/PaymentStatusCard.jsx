@@ -4,7 +4,7 @@ import { supabase } from '../../lib/supabase'
 import Spinner from '../ui/Spinner'
 import EmptyState from '../ui/EmptyState'
 import { formatCurrency, formatDateTime } from '../../lib/utils'
-import { getPaymentSummary } from '../../lib/payments'
+import { getPaymentMilestones } from '../../lib/payments'
 import { PAYMENT_TYPE_LABELS } from '../../lib/constants'
 
 export default function PaymentStatusCard({ accessToken, booking }) {
@@ -29,11 +29,11 @@ export default function PaymentStatusCard({ accessToken, booking }) {
     }
   }, [accessToken])
 
-  const summary = getPaymentSummary(booking, payments)
-  const paid = summary.totalPaid
-  const remaining = summary.remainingBalance
-  const percent = summary.totalAmount > 0 ? Math.min(Math.round((paid / summary.totalAmount) * 100), 100) : 0
-  const fullyPaid = summary.status === 'FULLY PAID'
+  const milestones = getPaymentMilestones(booking, payments)
+  const paid = milestones.totalPaid
+  const remaining = milestones.remainingBalance
+  const percent = milestones.totalAmount > 0 ? Math.min(Math.round((paid / milestones.totalAmount) * 100), 100) : 0
+  const fullyPaid = milestones.status === 'FULLY PAID'
 
   return (
     <div className="rounded-xl bg-client-card border border-client-line p-4 sm:p-5">
@@ -67,6 +67,30 @@ export default function PaymentStatusCard({ accessToken, booking }) {
       </div>
 
       <div className="mt-5">
+        <h3 className="text-sm font-semibold text-text-dark mb-2">Payment Schedule</h3>
+        <ul className="divide-y divide-client-line">
+          {milestones.milestones.map((m) => (
+            <li key={m.key} className="py-2.5 flex items-center justify-between gap-3">
+              <div>
+                <p className="text-sm font-medium text-text-dark">{m.label}</p>
+                <p className="text-xs text-text-muted">
+                  {formatCurrency(m.amount)} · Due: {m.due}
+                </p>
+              </div>
+              <span
+                className={`shrink-0 px-2 py-0.5 rounded-full text-xs font-medium ${
+                  m.paid ? 'bg-client-paid-soft text-client-green' : 'bg-client-tile text-client-maroon'
+                }`}
+              >
+                {m.paid ? 'Paid' : 'Unpaid'}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      <div className="mt-5">
+        <h3 className="text-sm font-semibold text-text-dark mb-2">Payment History</h3>
         {loading ? (
           <div className="flex justify-center py-6">
             <Spinner className="w-6 h-6" />
