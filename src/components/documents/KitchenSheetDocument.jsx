@@ -1,0 +1,143 @@
+import { formatTime } from '../../lib/utils'
+import { getMenuFontScale } from '../admin/prep/prepHelpers'
+
+// Internal kitchen-facing document — plain black-on-white, no branding, no
+// client-facing polish. Deliberately separate from the chef portal's own
+// src/pages/chef/KitchenOrderSheet.jsx (different audience/route, A4, no
+// tick boxes) and from the client contract's BookingDocument.jsx (different
+// audience). @page{size:letter} to match BookingDocument.jsx's convention —
+// the chef portal's sheet is the one outlier still using A4.
+const KITCHEN_STYLES = `
+@page{size:letter;margin:0}
+.sns-kitchen{background:#fff}
+.sns-kitchen .pg{width:816px;height:1056px;box-sizing:border-box;background:#fff;color:#000;font-family:Arial,Helvetica,sans-serif;position:relative;display:flex;flex-direction:column;overflow:hidden;page-break-after:always;padding:48px 56px}
+.sns-kitchen .hdr{text-align:center;border-bottom:4px solid #000;padding-bottom:14px;margin-bottom:18px;flex:none}
+.sns-kitchen .title{font-size:38px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;margin:0}
+.sns-kitchen .subtitle{font-size:17px;margin-top:4px;color:#333}
+.sns-kitchen .blocks{display:flex;gap:20px;margin-bottom:18px;flex:none}
+.sns-kitchen .block{flex:1;border:3px solid #000;border-radius:8px;padding:14px;text-align:center}
+.sns-kitchen .block-label{font-size:13px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#555}
+.sns-kitchen .block-value{font-size:42px;font-weight:800;line-height:1.15;margin-top:2px}
+.sns-kitchen .block-sub{font-size:19px;font-weight:600;color:#333;margin-top:2px}
+.sns-kitchen .fields{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin-bottom:16px;flex:none}
+.sns-kitchen .field{border:1.5px solid #000;border-radius:6px;padding:10px 14px}
+.sns-kitchen .field-wide{grid-column:span 2}
+.sns-kitchen .field-label{font-size:12px;font-weight:700;text-transform:uppercase;color:#555}
+.sns-kitchen .field-value{font-size:19px;font-weight:600;margin-top:2px;white-space:pre-wrap}
+.sns-kitchen .menu{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
+.sns-kitchen .menu-title{font-size:15px;font-weight:700;text-transform:uppercase;border-bottom:2px solid #000;padding-bottom:6px;margin-bottom:10px;flex:none}
+.sns-kitchen .menu-list{display:flex;flex-direction:column}
+.sns-kitchen .dish-row{display:flex;align-items:center}
+.sns-kitchen .tick{border:3px solid #000;border-radius:4px;flex:none}
+.sns-kitchen .dish-name{font-weight:700}
+.sns-kitchen .team{border-top:3px solid #000;padding-top:12px;margin-top:14px;display:grid;grid-template-columns:repeat(3,1fr);gap:16px;flex:none}
+.sns-kitchen .team-label{font-size:12px;font-weight:700;text-transform:uppercase;color:#555}
+.sns-kitchen .team-line{font-size:18px;font-weight:600;border-bottom:1.5px solid #000;min-height:26px;padding-top:4px}
+@media print{
+  html,body{background:#fff !important}
+  .sns-kitchen *{print-color-adjust:exact;-webkit-print-color-adjust:exact}
+}
+`
+
+function formatDateBlock(dateStr) {
+  if (!dateStr) return { top: '—', sub: '' }
+  const date = new Date(`${dateStr}T00:00:00`)
+  return {
+    top: date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }).toUpperCase(),
+    sub: date.toLocaleDateString('en-US', { weekday: 'long' }).toUpperCase(),
+  }
+}
+
+function TeamLine({ label, name }) {
+  return (
+    <div>
+      <p className="team-label">{label}</p>
+      <p className="team-line">{name || ' '}</p>
+    </div>
+  )
+}
+
+function KitchenPage({ booking, menuItems, team }) {
+  const dateBlock = formatDateBlock(booking.event_date)
+  const scale = getMenuFontScale(menuItems.length)
+  const clientName = booking.clients?.name ?? booking.client_name ?? 'Unknown client'
+  const subtitle = [clientName, booking.event_type].filter(Boolean).join(' — ')
+
+  return (
+    <div className="pg">
+      <div className="hdr">
+        <h1 className="title">Kitchen Sheet</h1>
+        <p className="subtitle">{subtitle}</p>
+      </div>
+
+      <div className="blocks">
+        <div className="block">
+          <p className="block-label">Date</p>
+          <p className="block-value">{dateBlock.top}</p>
+          <p className="block-sub">{dateBlock.sub}</p>
+        </div>
+        <div className="block">
+          <p className="block-label">Time</p>
+          <p className="block-value">{booking.event_time ? formatTime(booking.event_time) : '—'}</p>
+        </div>
+      </div>
+
+      <div className="fields">
+        <div className="field">
+          <p className="field-label">Venue</p>
+          <p className="field-value">{booking.venue || '—'}</p>
+        </div>
+        <div className="field">
+          <p className="field-label">Guests</p>
+          <p className="field-value">{booking.pax ?? '—'}</p>
+        </div>
+        <div className="field field-wide">
+          <p className="field-label">Special Requests</p>
+          <p className="field-value">{booking.special_requests || 'None'}</p>
+        </div>
+      </div>
+
+      <div className="menu">
+        <p className="menu-title">Menu ({menuItems.length})</p>
+        <div className="menu-list" style={{ gap: scale.rowGap }}>
+          {menuItems.length === 0 ? (
+            <p style={{ fontSize: 16, fontStyle: 'italic', color: '#555' }}>No confirmed menu items.</p>
+          ) : (
+            menuItems.map((item) => (
+              <div className="dish-row" key={item.dish_name} style={{ gap: scale.rowGap }}>
+                <span className="tick" style={{ width: scale.boxSize, height: scale.boxSize }} />
+                <span className="dish-name" style={{ fontSize: scale.fontSize }}>
+                  {item.dish_name}
+                </span>
+              </div>
+            ))
+          )}
+        </div>
+      </div>
+
+      <div className="team">
+        <TeamLine label="Chef" name={team.chef} />
+        <TeamLine label="Captain" name={team.captain} />
+        <TeamLine label="Driver" name={team.driver} />
+      </div>
+    </div>
+  )
+}
+
+/**
+ * One letter-sized page per event. `events` is always an array — a single
+ * "Print kitchen sheet" click passes a 1-length array, "Print all events"
+ * passes every event for the day — so there's one rendering path for both.
+ * Each entry: { booking, menuItems (confirmed booking_menu_items rows),
+ * team: { captain, chef, driver } (strings or null) }.
+ */
+export default function KitchenSheetDocument({ events }) {
+  return (
+    <div className="sns-kitchen">
+      <style>{KITCHEN_STYLES}</style>
+      {events.map(({ booking, menuItems, team }) => (
+        <KitchenPage key={booking.id} booking={booking} menuItems={menuItems} team={team} />
+      ))}
+    </div>
+  )
+}

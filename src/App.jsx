@@ -19,7 +19,7 @@ import BookingsPipeline from './pages/admin/BookingsPipeline'
 import BookingNew from './pages/admin/BookingNew'
 import BookingEdit from './pages/admin/BookingEdit'
 import BookingDetail from './pages/admin/BookingDetail'
-import UpcomingMenus from './pages/admin/UpcomingMenus'
+import PrepSheet from './pages/admin/PrepSheet'
 import MenuManager from './pages/admin/MenuManager'
 import ClientsList from './pages/admin/ClientsList'
 import ClientDetail from './pages/admin/ClientDetail'
@@ -141,7 +141,7 @@ function App() {
                   <Route index element={<BookingsList />} />
                   <Route path="pipeline" element={<BookingsPipeline />} />
                   <Route path="calendar" element={<Calendar />} />
-                  <Route path="prep" element={<UpcomingMenus />} />
+                  <Route path="prep" element={<PrepSheet />} />
                 </Route>
                 <Route path="/admin/bookings/new" element={<BookingNew />} />
                 <Route path="/admin/bookings/:id" element={<BookingDetail />} />

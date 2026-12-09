@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Plus, Check, X, UtensilsCrossed } from 'lucide-react'
+import { Plus, Check, X, UtensilsCrossed, Printer } from 'lucide-react'
 import { supabase } from '../../../lib/supabase'
 import { useToast } from '../../../hooks/useToast'
 import Card from '../../ui/Card'
@@ -10,6 +10,9 @@ import Spinner from '../../ui/Spinner'
 import EmptyState from '../../ui/EmptyState'
 import { MENU_CATEGORIES } from '../../../lib/constants'
 import { cn } from '../../../lib/utils'
+import PrintPortal from '../../documents/PrintPortal'
+import KitchenSheetDocument from '../../documents/KitchenSheetDocument'
+import { getTeamParts } from '../prep/prepHelpers'
 
 const CHECKBOX_CLASS = 'rounded border-gold/40 text-wine focus:ring-2 focus:ring-wine/30'
 
@@ -108,14 +111,17 @@ function MenuBuilderModal({ open, onClose, onSave, saving, confirmedItems }) {
   )
 }
 
-export default function MenuSection({ bookingId, menuConfirmed, onChange }) {
+export default function MenuSection({ booking, menuConfirmed, onChange }) {
   const { showToast } = useToast()
+  const bookingId = booking.id
   const [items, setItems] = useState([])
   const [loading, setLoading] = useState(true)
   const [builderOpen, setBuilderOpen] = useState(false)
   const [saving, setSaving] = useState(false)
   const [decidingId, setDecidingId] = useState(null)
   const [togglingConfirmed, setTogglingConfirmed] = useState(false)
+  const [preparingPrint, setPreparingPrint] = useState(false)
+  const [printEvents, setPrintEvents] = useState(null)
 
   const loadItems = async () => {
     setLoading(true)
@@ -217,6 +223,33 @@ export default function MenuSection({ bookingId, menuConfirmed, onChange }) {
     onChange()
   }
 
+  // Confirmed items here already have category/status; booking itself
+  // (loaded by BookingDetailContent's `select('*, clients(*)')`) has no
+  // captain/event_assignments join, so those are fetched fresh here —
+  // same two queries StaffAssignmentsSection/EventLogisticsCard already use.
+  const handlePrint = async () => {
+    setPreparingPrint(true)
+    const [captainRes, assignmentsRes] = await Promise.all([
+      booking.captain_id
+        ? supabase.from('staff').select('name').eq('id', booking.captain_id).single()
+        : Promise.resolve({ data: null, error: null }),
+      supabase.from('event_assignments').select('staff_id, staff(name, role)').eq('booking_id', bookingId),
+    ])
+    setPreparingPrint(false)
+
+    if (assignmentsRes.error) {
+      showToast(assignmentsRes.error.message, 'error')
+      return
+    }
+
+    const bookingForPrint = {
+      ...booking,
+      captain: captainRes.data ? { name: captainRes.data.name } : null,
+      event_assignments: assignmentsRes.data ?? [],
+    }
+    setPrintEvents([{ booking: bookingForPrint, menuItems: confirmed, team: getTeamParts(bookingForPrint) }])
+  }
+
   return (
     <Card
       title="Menu"
@@ -225,6 +258,10 @@ export default function MenuSection({ bookingId, menuConfirmed, onChange }) {
           {menuConfirmed ? <Badge color="success">Menu Confirmed</Badge> : <Badge color="warning">Pending Confirmation</Badge>}
           <Button variant="ghost" size="sm" onClick={handleToggleConfirmed} disabled={togglingConfirmed}>
             {menuConfirmed ? 'Unconfirm' : 'Confirm Menu'}
+          </Button>
+          <Button variant="secondary" size="sm" onClick={handlePrint} disabled={preparingPrint}>
+            <Printer className="w-4 h-4" />
+            {preparingPrint ? 'Preparing…' : 'Print kitchen sheet'}
           </Button>
           <Button variant="secondary" size="sm" onClick={() => setBuilderOpen(true)}>
             <Plus className="w-4 h-4" />
@@ -312,6 +349,12 @@ export default function MenuSection({ bookingId, menuConfirmed, onChange }) {
         saving={saving}
         confirmedItems={confirmed}
       />
+
+      {printEvents && (
+        <PrintPortal onDone={() => setPrintEvents(null)}>
+          <KitchenSheetDocument events={printEvents} />
+        </PrintPortal>
+      )}
     </Card>
   )
 }

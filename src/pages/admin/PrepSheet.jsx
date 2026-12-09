@@ -5,22 +5,26 @@ import {
   CalendarDays,
   Users,
   AlertCircle,
-  MapPin,
-  Gift,
-  Truck,
+  AlertTriangle,
   Printer,
   ClipboardList,
+  ChevronDown,
+  ChevronRight,
 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useToast } from '../../hooks/useToast'
-import { cn, formatDate, formatTime, getDaysUntil } from '../../lib/utils'
-import { LECHON_NOTE } from '../../lib/constants'
+import { nowInManila } from '../../config/season'
+import { cn, formatDate, getDaysUntil } from '../../lib/utils'
 import Card from '../../components/ui/Card'
 import Button from '../../components/ui/Button'
 import StatCard from '../../components/ui/StatCard'
 import Spinner from '../../components/ui/Spinner'
 import EmptyState from '../../components/ui/EmptyState'
 import ErrorBanner from '../../components/ui/ErrorBanner'
+import PrintPortal from '../../components/documents/PrintPortal'
+import KitchenSheetDocument from '../../components/documents/KitchenSheetDocument'
+import PrepEventCard from '../../components/admin/prep/PrepEventCard'
+import { getCombinedMenu, findDayConflicts, getTeamParts } from '../../components/admin/prep/prepHelpers'
 
 const DAY_FILTERS = [
   { value: 7, label: '7 Days' },
@@ -35,7 +39,23 @@ function hasCatering(booking) {
   return (booking.services ?? ['catering']).includes('catering')
 }
 
-export default function UpcomingMenus() {
+function manilaDateStr(date) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+}
+
+function dateGroupId(dateStr) {
+  return `prep-date-${dateStr}`
+}
+
+function buildPrintEvent(booking) {
+  return {
+    booking,
+    menuItems: (booking.booking_menu_items ?? []).filter((item) => item.status === 'confirmed'),
+    team: getTeamParts(booking),
+  }
+}
+
+export default function PrepSheet() {
   const { showToast } = useToast()
   const { openBookingDrawer } = useOutletContext() ?? {}
   const [loading, setLoading] = useState(true)
@@ -43,6 +63,10 @@ export default function UpcomingMenus() {
   const [bookings, setBookings] = useState([])
   const [dayFilter, setDayFilter] = useState(7)
   const [reloadKey, setReloadKey] = useState(0)
+  const [expandedMenus, setExpandedMenus] = useState(() => new Set())
+  const [printEvents, setPrintEvents] = useState(null)
+
+  const todayStr = useMemo(() => manilaDateStr(nowInManila()), [])
 
   useEffect(() => {
     let cancelled = false
@@ -50,12 +74,11 @@ export default function UpcomingMenus() {
     async function load() {
       setLoading(true)
       setLoadError(null)
-      const todayStr = new Date().toISOString().slice(0, 10)
 
       const { data, error } = await supabase
         .from('bookings')
         .select(
-          'id, event_date, event_time, pax, venue, status, special_requests, lechon_chopping, freebies, captain_id, balance, services, clients(name), booking_menu_items(dish_name, status)'
+          'id, event_date, event_time, event_type, pax, venue, status, special_requests, lechon_chopping, freebies, captain_id, captain:staff(name), balance, services, clients(name), booking_menu_items(dish_name, category, status), event_assignments(staff_id, staff(name, role))'
         )
         .in('status', ['confirmed', 'pending'])
         .gte('event_date', todayStr)
@@ -78,17 +101,15 @@ export default function UpcomingMenus() {
     return () => {
       cancelled = true
     }
-  }, [showToast, reloadKey])
+  }, [showToast, reloadKey, todayStr])
 
   const filteredBookings = useMemo(() => {
     if (dayFilter === 'all') return bookings
-    const today = new Date()
-    today.setHours(0, 0, 0, 0)
-    const cutoff = new Date(today)
+    const cutoff = new Date(`${todayStr}T00:00:00`)
     cutoff.setDate(cutoff.getDate() + dayFilter)
-    const cutoffStr = cutoff.toISOString().slice(0, 10)
+    const cutoffStr = manilaDateStr(cutoff)
     return bookings.filter((b) => b.event_date <= cutoffStr)
-  }, [bookings, dayFilter])
+  }, [bookings, dayFilter, todayStr])
 
   const stats = useMemo(() => {
     const totalPax = filteredBookings.reduce((sum, b) => sum + (b.pax ?? 0), 0)
@@ -108,9 +129,9 @@ export default function UpcomingMenus() {
   }, [filteredBookings])
 
   const needsAttention = useMemo(() => {
-    const balanceDueCutoff = new Date()
+    const balanceDueCutoff = new Date(`${todayStr}T00:00:00`)
     balanceDueCutoff.setDate(balanceDueCutoff.getDate() + BALANCE_DUE_DAYS)
-    const balanceDueCutoffStr = balanceDueCutoff.toISOString().slice(0, 10)
+    const balanceDueCutoffStr = manilaDateStr(balanceDueCutoff)
 
     const noMenuYet = filteredBookings
       .filter((b) => hasCatering(b) && !(b.booking_menu_items ?? []).some((item) => item.status === 'confirmed'))
@@ -127,9 +148,37 @@ export default function UpcomingMenus() {
     )
 
     return { noMenuYet, needsCaptain, busyDays, withBalanceDue }
-  }, [filteredBookings, groupedByDate])
+  }, [filteredBookings, groupedByDate, todayStr])
 
-  const handlePrint = () => window.print()
+  // Quick-jump chips for the next 7 days — scroll to that date's group
+  // heading if it's currently rendered; never filters the list.
+  const jumpChips = useMemo(() => {
+    const chips = []
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(`${todayStr}T00:00:00`)
+      d.setDate(d.getDate() + i)
+      const dateStr = manilaDateStr(d)
+      const label = i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : d.toLocaleDateString('en-US', { weekday: 'short' })
+      chips.push({ dateStr, label, dayNum: d.getDate(), count: bookings.filter((b) => b.event_date === dateStr).length })
+    }
+    return chips
+  }, [todayStr, bookings])
+
+  const handleJumpToDate = (dateStr) => {
+    document.getElementById(dateGroupId(dateStr))?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
+
+  const toggleMenuExpanded = (dateStr) => {
+    setExpandedMenus((prev) => {
+      const next = new Set(prev)
+      if (next.has(dateStr)) next.delete(dateStr)
+      else next.add(dateStr)
+      return next
+    })
+  }
+
+  const handlePrintAllEvents = () => setPrintEvents(filteredBookings.map(buildPrintEvent))
+  const handlePrintDay = (events) => setPrintEvents(events.map(buildPrintEvent))
 
   if (loading) {
     return (
@@ -148,13 +197,38 @@ export default function UpcomingMenus() {
             Upcoming confirmed and pending events with their menu choices, so you know what to buy and prep.
           </p>
         </div>
-        <Button variant="secondary" onClick={handlePrint} className="print:hidden">
+        <Button
+          variant="secondary"
+          onClick={handlePrintAllEvents}
+          disabled={filteredBookings.length === 0}
+          className="print:hidden"
+        >
           <Printer className="w-4 h-4" />
-          Print
+          Print all events
         </Button>
       </div>
 
       {loadError && <ErrorBanner message={loadError} onRetry={() => setReloadKey((k) => k + 1)} />}
+
+      <div className="flex items-center gap-2 overflow-x-auto print:hidden">
+        {jumpChips.map((chip) => (
+          <button
+            key={chip.dateStr}
+            type="button"
+            onClick={() => handleJumpToDate(chip.dateStr)}
+            disabled={chip.count === 0}
+            className={cn(
+              'shrink-0 min-h-11 px-4 rounded-full text-sm font-medium border whitespace-nowrap transition-colors',
+              chip.count > 0
+                ? 'text-text-dark border-gold/30 hover:border-wine hover:text-wine'
+                : 'text-text-muted/50 border-gold/10 cursor-not-allowed'
+            )}
+          >
+            {chip.label} {chip.dayNum}
+            {chip.count > 0 && <span className="ml-1.5 text-xs text-wine">({chip.count})</span>}
+          </button>
+        ))}
+      </div>
 
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
         <StatCard icon={CalendarDays} label="Events" value={stats.eventCount} />
@@ -188,96 +262,87 @@ export default function UpcomingMenus() {
               description="Confirmed and pending events in this range will appear here."
             />
           ) : (
-            groupedByDate.map(([eventDate, events]) => (
-              <div key={eventDate} className="space-y-3">
-                <h2 className="font-heading text-sm font-semibold text-wine uppercase tracking-wide">
-                  {formatDate(eventDate)}
-                </h2>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {events.map((booking) => {
-                    const confirmedDishes = (booking.booking_menu_items ?? [])
-                      .filter((item) => item.status === 'confirmed')
-                      .map((item) => item.dish_name)
-                    const catering = hasCatering(booking)
+            groupedByDate.map(([eventDate, events]) => {
+              const combinedMenu = getCombinedMenu(events)
+              const dayConflicts = findDayConflicts(events)
+              const menuExpanded = expandedMenus.has(eventDate)
 
-                    return (
-                      <Card
-                        key={booking.id}
-                        className="flex flex-col gap-3 cursor-pointer hover:border-wine/30 transition-colors"
-                        onClick={() => openBookingDrawer?.(booking.id)}
+              return (
+                <div key={eventDate} id={dateGroupId(eventDate)} className="space-y-3 scroll-mt-4">
+                  <div className="flex items-center justify-between gap-3 flex-wrap">
+                    <h2 className="font-heading text-sm font-semibold text-wine uppercase tracking-wide">
+                      {formatDate(eventDate)}
+                    </h2>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => handlePrintDay(events)}
+                      className="print:hidden"
+                    >
+                      <Printer className="w-4 h-4" />
+                      Print this day
+                    </Button>
+                  </div>
+
+                  {dayConflicts.map((c, i) => (
+                    <div
+                      key={i}
+                      className="flex items-start gap-2 px-3 py-2.5 rounded-lg bg-admin-warn-bg text-admin-warn-ink text-sm"
+                    >
+                      <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                      <span>
+                        <strong>{c.sharedNames.join(', ')}</strong> is assigned to both {c.a.clients?.name ?? 'an event'}
+                        's and {c.b.clients?.name ?? 'another'}'s events, which overlap in time today.
+                      </span>
+                    </div>
+                  ))}
+
+                  {combinedMenu.length > 0 && (
+                    <div className="print:hidden">
+                      <button
+                        type="button"
+                        onClick={() => toggleMenuExpanded(eventDate)}
+                        className="flex items-center gap-1.5 text-sm font-medium text-wine hover:underline"
                       >
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="min-w-0">
-                            <h3 className="text-base font-semibold text-text-dark truncate">
-                              {booking.clients?.name ?? 'Unknown client'}
-                            </h3>
-                            <p className="text-sm text-text-muted">
-                              {booking.event_time ? formatTime(booking.event_time) : 'No time set'}
-                            </p>
+                        {menuExpanded ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+                        Combined menu — whole day
+                      </button>
+                      {menuExpanded && (
+                        <Card className="mt-2">
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            {combinedMenu.map((group) => (
+                              <div key={group.category}>
+                                <p className="text-sm font-semibold text-wine mb-1">{group.category}</p>
+                                <ul className="space-y-1 text-sm text-text-dark">
+                                  {group.dishes.map((dish) => (
+                                    <li key={dish.dishName}>
+                                      <span className="font-medium">{dish.dishName}</span> — cook for ~{dish.totalPax}{' '}
+                                      guests
+                                      <span className="block text-xs text-text-muted">{dish.eventNames.join(', ')}</span>
+                                    </li>
+                                  ))}
+                                </ul>
+                              </div>
+                            ))}
                           </div>
-                          <div className="flex items-center gap-1 text-text-muted shrink-0">
-                            <Users className="w-4 h-4" />
-                            <span className="text-sm font-medium text-text-dark">{booking.pax ?? '—'}</span>
-                          </div>
-                        </div>
+                        </Card>
+                      )}
+                    </div>
+                  )}
 
-                        {booking.venue && (
-                          <div className="flex items-start gap-2 text-sm text-text-muted">
-                            <MapPin className="w-4 h-4 shrink-0 mt-0.5" />
-                            <span>{booking.venue}</span>
-                          </div>
-                        )}
-
-                        {catering && (
-                          <div>
-                            <p className="text-xs font-semibold text-text-muted uppercase tracking-wide mb-1">
-                              Confirmed Dishes
-                            </p>
-                            {confirmedDishes.length > 0 ? (
-                              <ul className="space-y-0.5 text-sm text-text-dark">
-                                {confirmedDishes.map((dish, index) => (
-                                  <li key={`${dish}-${index}`} className="flex gap-1.5">
-                                    <span aria-hidden="true">•</span>
-                                    <span>{dish}</span>
-                                  </li>
-                                ))}
-                              </ul>
-                            ) : (
-                              <span className="text-sm text-text-muted italic">No menu confirmed yet</span>
-                            )}
-                          </div>
-                        )}
-
-                        {booking.freebies?.length > 0 && (
-                          <div className="flex items-start gap-2 text-sm text-text-muted">
-                            <Gift className="w-4 h-4 shrink-0 mt-0.5" />
-                            <p>
-                              {booking.freebies.map((f) => (f.quantity ? `${f.name} (${f.quantity})` : f.name)).join(', ')}
-                            </p>
-                          </div>
-                        )}
-
-                        {booking.lechon_chopping && (
-                          <div className="flex items-start gap-2 text-sm text-text-muted">
-                            <Truck className="w-4 h-4 shrink-0 mt-0.5" />
-                            <p>{LECHON_NOTE}</p>
-                          </div>
-                        )}
-
-                        {booking.special_requests && (
-                          <div className="border-t border-gold/10 pt-2 mt-1">
-                            <p className="text-xs font-semibold text-text-muted uppercase tracking-wide mb-1">
-                              Client Notes
-                            </p>
-                            <p className="text-sm text-text-dark whitespace-pre-wrap">{booking.special_requests}</p>
-                          </div>
-                        )}
-                      </Card>
-                    )
-                  })}
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {events.map((booking) => (
+                      <PrepEventCard
+                        key={booking.id}
+                        booking={booking}
+                        onOpen={() => openBookingDrawer?.(booking.id)}
+                        onPrint={() => setPrintEvents([buildPrintEvent(booking)])}
+                      />
+                    ))}
+                  </div>
                 </div>
-              </div>
-            ))
+              )
+            })
           )}
         </div>
 
@@ -380,6 +445,12 @@ export default function UpcomingMenus() {
           </Card>
         </aside>
       </div>
+
+      {printEvents && (
+        <PrintPortal onDone={() => setPrintEvents(null)}>
+          <KitchenSheetDocument events={printEvents} />
+        </PrintPortal>
+      )}
     </div>
   )
 }
