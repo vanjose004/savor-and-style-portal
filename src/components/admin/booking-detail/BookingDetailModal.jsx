@@ -31,7 +31,7 @@ export default function BookingDetailModal({ bookingId, open, startInEditMode, o
         aria-hidden="true"
       />
       <div
-        className="relative z-10 w-full h-full min-[860px]:h-auto min-[860px]:max-h-[85vh] min-[860px]:w-[920px] min-[860px]:max-w-[calc(100vw-3rem)] min-[860px]:rounded-2xl bg-cream shadow-2xl flex flex-col overflow-hidden"
+        className="relative z-10 w-full h-[100dvh] min-[860px]:h-auto min-[860px]:max-h-[calc(100dvh-2rem)] min-[860px]:w-[920px] min-[860px]:max-w-[calc(100vw-3rem)] min-[860px]:rounded-2xl bg-cream shadow-2xl flex flex-col overflow-hidden"
         role="dialog"
         aria-modal="true"
       >
