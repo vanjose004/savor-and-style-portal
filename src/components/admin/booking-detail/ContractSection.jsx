@@ -51,7 +51,7 @@ export default function ContractSection({ booking, onChange }) {
     setPreparing(true)
     const [menuRes, paymentsRes] = await Promise.all([
       supabase.from('booking_menu_items').select('*').eq('booking_id', booking.id),
-      supabase.from('payments').select('payment_method').eq('booking_id', booking.id),
+      supabase.from('payments').select('id, amount, payment_method, reference_number, paid_at').eq('booking_id', booking.id),
     ])
     setPreparing(false)
 

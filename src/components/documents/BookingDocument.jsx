@@ -1,5 +1,7 @@
 import { BUSINESS } from '../../lib/constants'
 import { formatDate, formatTime } from '../../lib/utils'
+import { getPaymentMilestones, getRemainingBalanceDisplay } from '../../lib/payments'
+import { nowInManila } from '../../config/season'
 
 // Reproduces references/contract/portal-contract-reference/contract-reference.html
 // as a React component instead of a static file, so it can be filled with
@@ -15,9 +17,11 @@ const DOCUMENT_STYLES = `
 @font-face{font-family:'Montserrat';font-style:normal;font-weight:400;src:url('/fonts/contract/Montserrat-400.woff2') format('woff2');font-display:swap}
 @font-face{font-family:'Montserrat';font-style:normal;font-weight:600;src:url('/fonts/contract/Montserrat-600.woff2') format('woff2');font-display:swap}
 @font-face{font-family:'Montserrat';font-style:normal;font-weight:700;src:url('/fonts/contract/Montserrat-700.woff2') format('woff2');font-display:swap}
-@page{size:816px 1056px;margin:0}
+@page{size:letter;margin:0}
 .sns-doc{background:#fff}
 .sns-doc .pg{width:816px;height:1056px;box-sizing:border-box;background:#FFFFFF;font-family:Montserrat,sans-serif;color:#1F1A17;position:relative;overflow:hidden;display:flex;flex-direction:column;page-break-after:always}
+.sns-doc .pg.pg-flow{height:auto;min-height:1056px;overflow:visible}
+.sns-doc .tb tr{page-break-inside:avoid}
 .sns-doc .bd{padding:0 44px;display:flex;flex-direction:column;gap:12px;flex:1}
 .sns-doc .sh{display:flex;align-items:center;gap:10px;background:#B3121A;color:#fff;height:26px;padding:0 12px;font-weight:600;font-size:12px;letter-spacing:.16em;text-transform:uppercase;border-bottom:2px solid #C9A24F}
 .sns-doc .sh b{color:#E8D3A0;font-family:'Cormorant Garamond',serif;font-size:16px;letter-spacing:.04em}
@@ -190,13 +194,128 @@ function Field({ label, value, span }) {
   )
 }
 
+const STATUS_COLORS = {
+  UNPAID: '#B3121A',
+  PARTIAL: '#B98B3E',
+  'FULLY PAID': '#2d6a4f',
+}
+
+function StatusPill({ children, color }) {
+  return (
+    <span
+      style={{
+        display: 'inline-block',
+        padding: '3px 10px',
+        borderRadius: 3,
+        fontSize: 11,
+        fontWeight: 700,
+        letterSpacing: '.08em',
+        textTransform: 'uppercase',
+        color: '#fff',
+        background: color,
+      }}
+    >
+      {children}
+    </span>
+  )
+}
+
+// Page 6's content — `milestones` comes from the single getPaymentMilestones()
+// helper (built on getPaymentSummary()) shared with the client portal's
+// Payment Status card, so the two never disagree. Lives on its own page
+// (rather than appended to Page 1) because its itemized list can grow
+// arbitrarily with the number of payments received.
+function PaymentScheduleAndHistory({ milestones }) {
+  const asOfLabel = nowInManila().toLocaleDateString('en-PH', { year: 'numeric', month: 'long', day: 'numeric' })
+  const remainingBalanceDisplay = getRemainingBalanceDisplay(milestones.remainingBalance)
+
+  return (
+    <>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+        <StatusPill color={STATUS_COLORS[milestones.status]}>{milestones.status}</StatusPill>
+        {milestones.overdue && <StatusPill color="#B3121A">OVERDUE</StatusPill>}
+        <span style={{ fontSize: 11, color: '#6B1014' }}>as of {asOfLabel}</span>
+      </div>
+
+      <div>
+        <div className="sh">
+          <b>07</b>
+          <span>Payment Schedule</span>
+        </div>
+        <table className="tb" style={{ marginTop: 8 }}>
+          <tbody>
+            <tr>
+              <th>Payment</th>
+              <th>Amount (₱)</th>
+              <th>Due</th>
+              <th>Status</th>
+            </tr>
+            {milestones.milestones.map((m) => (
+              <tr key={m.key}>
+                <td>{m.label}</td>
+                <td>{formatPeso(m.amount)}</td>
+                <td>{m.due}</td>
+                <td style={{ color: m.paid ? '#2d6a4f' : '#B3121A', fontWeight: 700 }}>
+                  {m.paid ? 'PAID' : 'UNPAID'}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <div>
+        <div className="sh">
+          <b>08</b>
+          <span>Payment History</span>
+        </div>
+        <table className="tb" style={{ marginTop: 8 }}>
+          <tbody>
+            <tr>
+              <th>Date</th>
+              <th>Amount</th>
+              <th>Method</th>
+              <th>Reference No.</th>
+            </tr>
+            {milestones.payments.length === 0 ? (
+              <tr>
+                <td colSpan={4} style={{ textAlign: 'center', fontStyle: 'italic', color: '#6a5c52' }}>
+                  No payments received yet.
+                </td>
+              </tr>
+            ) : (
+              milestones.payments.map((p) => (
+                <tr key={p.id}>
+                  <td>{p.paid_at ? formatDate(String(p.paid_at).slice(0, 10)) : '—'}</td>
+                  <td>{formatPeso(p.amount)}</td>
+                  <td>{p.payment_method || '—'}</td>
+                  <td>{p.reference_number || '—'}</td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      <div className="g" style={{ gridTemplateColumns: 'repeat(3,minmax(0,1fr))', paddingTop: 2 }}>
+        <Field label="Total Paid (₱)" value={formatPeso(milestones.totalPaid)} />
+        <Field label={`${remainingBalanceDisplay.label} (₱)`} value={formatPeso(remainingBalanceDisplay.amount)} />
+        <Field
+          label="Balance Due Date"
+          value={milestones.balanceDueDate ? formatDate(milestones.balanceDueDate) : ''}
+        />
+      </div>
+    </>
+  )
+}
+
 function PageFooter({ page }) {
   return (
     <div className="ft">
       <span>
         {BUSINESS.name} &middot; {BUSINESS.address} &middot; {BUSINESS.phone}
       </span>
-      <span style={{ whiteSpace: 'nowrap' }}>Page {page} of 5 &nbsp;&middot;&nbsp; Client initials: ______</span>
+      <span style={{ whiteSpace: 'nowrap' }}>Page {page} of 6 &nbsp;&middot;&nbsp; Client initials: ______</span>
     </div>
   )
 }
@@ -270,8 +389,7 @@ export default function BookingDocument({ booking, menuItems = [], payments = []
   const hasCakeTable = freebies.some((f) => normalize(f.name) === 'cake table')
   const hasBackdropFreebie = freebies.some((f) => normalize(f.name).includes('backdrop'))
   const hasStyling = (booking.services ?? []).includes('styling')
-  const paymentMethods = new Set(payments.map((p) => normalize(p.payment_method)))
-  const downpayment50 = Number.isFinite(Number(booking.total_amount)) ? Number(booking.total_amount) * 0.5 : null
+  const milestones = getPaymentMilestones(booking, payments)
 
   return (
     <div className="sns-doc">
@@ -392,32 +510,39 @@ export default function BookingDocument({ booking, menuItems = [], payments = []
             <b>05</b>
             <span>Payments</span>
           </div>
-          <div className="g" style={{ gridTemplateColumns: 'repeat(4,minmax(0,1fr))' }}>
+          <div className="g" style={{ gridTemplateColumns: 'repeat(3,minmax(0,1fr))' }}>
             <Field label="Total Contract Cost (₱)" value={formatPeso(booking.total_amount)} />
             <Field label="Reservation Fee (₱5,000)" value={formatPeso(booking.reservation_fee)} />
-            <Field label="50% Downpayment (₱)" value={downpayment50 !== null ? formatPeso(downpayment50) : ''} />
-            <Field label="Balance (₱)" value={formatPeso(booking.balance)} />
+            <Field
+              label="50% Downpayment (includes Reservation Fee) (₱)"
+              value={formatPeso(milestones.downpaymentTarget)}
+            />
           </div>
+          <p style={{ margin: 0, fontSize: 11.5, lineHeight: 1.3, color: '#4a3f38' }}>
+            Reservation {formatPeso(milestones.reservationFee)} + Additional downpayment{' '}
+            {formatPeso(milestones.additionalDownpayment)} = {formatPeso(milestones.downpaymentTarget)} &middot;
+            Balance at event: {formatPeso(milestones.balanceAtEvent)}
+          </p>
           <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap', alignItems: 'center', paddingTop: 2 }}>
             <span className="l">Paid via</span>
             <div className="cb">
-              <Check checked={paymentMethods.has('bank transfer')} />
+              <Check checked={milestones.paymentMethods.has('bank transfer')} />
               <span>Bank Transfer</span>
             </div>
             <div className="cb">
-              <Check checked={paymentMethods.has('gcash') || paymentMethods.has('maya')} />
+              <Check checked={milestones.paymentMethods.has('gcash') || milestones.paymentMethods.has('maya')} />
               <span>GCash / Maya</span>
             </div>
             <div className="cb">
-              <Check checked={paymentMethods.has('credit card')} />
+              <Check checked={milestones.paymentMethods.has('credit card')} />
               <span>Credit Card (+3.5%)</span>
             </div>
             <div className="cb">
-              <Check checked={paymentMethods.has('check')} />
+              <Check checked={milestones.paymentMethods.has('check')} />
               <span>Check</span>
             </div>
             <div className="cb">
-              <Check checked={paymentMethods.has('cash')} />
+              <Check checked={milestones.paymentMethods.has('cash')} />
               <span>Cash</span>
             </div>
           </div>
@@ -856,6 +981,16 @@ export default function BookingDocument({ booking, menuItems = [], payments = []
           </div>
         </div>
         <PageFooter page={5} />
+      </div>
+
+      {/* Page 6 — Statement of Account (own page since its itemized list can grow with payment count) */}
+      <div className="pg pg-flow">
+        <Watermark show={watermark} />
+        <PlainHeader title="STATEMENT OF ACCOUNT" subtitle="Live payment schedule and history" />
+        <div className="bd" style={{ paddingTop: 14, gap: 14 }}>
+          <PaymentScheduleAndHistory milestones={milestones} />
+        </div>
+        <PageFooter page={6} />
       </div>
     </div>
   )
