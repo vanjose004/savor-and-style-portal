@@ -24,7 +24,7 @@ import ErrorBanner from '../../components/ui/ErrorBanner'
 import PrintPortal from '../../components/documents/PrintPortal'
 import KitchenSheetDocument from '../../components/documents/KitchenSheetDocument'
 import PrepEventCard from '../../components/admin/prep/PrepEventCard'
-import { getCombinedMenu, findDayConflicts, getTeamParts } from '../../components/admin/prep/prepHelpers'
+import { getCombinedMenu, findDayConflicts, getTeamParts, getDispatchInfo } from '../../components/admin/prep/prepHelpers'
 
 const DAY_FILTERS = [
   { value: 7, label: '7 Days' },
@@ -124,6 +124,13 @@ export default function PrepSheet() {
     for (const booking of filteredBookings) {
       if (!groups.has(booking.event_date)) groups.set(booking.event_date, [])
       groups.get(booking.event_date).push(booking)
+    }
+    // Ordered by dispatch time (when food leaves the kitchen), not event
+    // start — same relative order within a day since dispatch is always
+    // event_time minus the same fixed lead, but this is the order prep
+    // actually happens in, so it's the one worth being explicit about.
+    for (const events of groups.values()) {
+      events.sort((a, b) => (getDispatchInfo(a).time ?? '').localeCompare(getDispatchInfo(b).time ?? ''))
     }
     return Array.from(groups.entries())
   }, [filteredBookings])

@@ -3,7 +3,7 @@ import Card from '../../ui/Card'
 import Button from '../../ui/Button'
 import { formatTime } from '../../../lib/utils'
 import { LECHON_NOTE } from '../../../lib/constants'
-import { getTeamParts } from './prepHelpers'
+import { getTeamParts, getDispatchInfo } from './prepHelpers'
 
 function TeamLine({ label, name }) {
   return (
@@ -24,6 +24,7 @@ export default function PrepEventCard({ booking, onOpen, onPrint }) {
   const confirmedDishes = (booking.booking_menu_items ?? []).filter((item) => item.status === 'confirmed')
   const catering = (booking.services ?? ['catering']).includes('catering')
   const team = getTeamParts(booking)
+  const dispatch = getDispatchInfo(booking)
 
   const handlePrintClick = (e) => {
     e.stopPropagation()
@@ -38,7 +39,12 @@ export default function PrepEventCard({ booking, onOpen, onPrint }) {
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h3 className="text-base font-semibold text-text-dark truncate">{booking.clients?.name ?? 'Unknown client'}</h3>
-          <p className="text-sm text-text-muted">{booking.event_time ? formatTime(booking.event_time) : 'No time set'}</p>
+          <p className="text-sm font-semibold text-wine">
+            Dispatch {dispatch.time ? formatTime(dispatch.time) : '—'}
+          </p>
+          <p className="text-xs text-text-muted">
+            Event {booking.event_time ? formatTime(booking.event_time) : '—'}
+          </p>
         </div>
         <div className="flex items-center gap-1 text-text-muted shrink-0">
           <Users className="w-4 h-4" />
