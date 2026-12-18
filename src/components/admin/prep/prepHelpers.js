@@ -1,4 +1,4 @@
-import { MENU_CATEGORIES } from '../../../lib/constants'
+import { MENU_CATEGORIES, DISPATCH_LEAD_HOURS } from '../../../lib/constants'
 import { formatDate, formatTime } from '../../../lib/utils'
 
 // No end_time column exists on bookings — same 4-hour assumption already
@@ -14,6 +14,51 @@ export function getEventStart(booking) {
 export function getEventEnd(booking) {
   const start = getEventStart(booking)
   return start ? new Date(start.getTime() + EVENT_DEFAULT_DURATION_MS) : null
+}
+
+function pad2(n) {
+  return String(n).padStart(2, '0')
+}
+
+/**
+ * Kitchen-facing only — when food needs to leave the kitchen, not when the
+ * event itself starts (that's getEventStart(), still used everywhere a real
+ * event time matters: conflicts, the booking record, the client page, the
+ * contract). Built the same way getEventStart() parses event_date+event_time
+ * — a plain local Date, not a real timezone conversion, since event_date/
+ * event_time are already naive Asia/Manila wall-clock values throughout
+ * this app (nowInManila() in config/season.js is the one place that
+ * actually converts a real instant *into* Manila time — there's no "now"
+ * involved here, just arithmetic on an already-local value). Subtracting
+ * hours via setHours() lets JS's own Date normalize a midnight rollover
+ * (e.g. a 1:00 AM event's dispatch lands at 10:00 PM the day before)
+ * instead of hand-rolling that carry.
+ */
+export function getDispatchDateTime(booking) {
+  const start = getEventStart(booking)
+  if (!start || !booking.event_time) return null
+  const dispatch = new Date(start)
+  dispatch.setHours(dispatch.getHours() - DISPATCH_LEAD_HOURS)
+  return dispatch
+}
+
+/**
+ * { date, time, rolledToPreviousDay } for display — `date`/`time` are
+ * plain 'YYYY-MM-DD'/'HH:MM:SS' strings (read back with local getters,
+ * never toISOString, for the same reason noted on getDispatchDateTime)
+ * so callers can reuse the existing formatDate()/formatTime() helpers.
+ * Falls back to the booking's own event_date with null time/dispatch when
+ * there's no event_time at all, so a caller always has *some* date to show
+ * instead of a blank "—" with zero context.
+ */
+export function getDispatchInfo(booking) {
+  const dispatch = getDispatchDateTime(booking)
+  if (!dispatch) {
+    return { date: booking.event_date ?? null, time: null, rolledToPreviousDay: false }
+  }
+  const date = `${dispatch.getFullYear()}-${pad2(dispatch.getMonth() + 1)}-${pad2(dispatch.getDate())}`
+  const time = `${pad2(dispatch.getHours())}:${pad2(dispatch.getMinutes())}:00`
+  return { date, time, rolledToPreviousDay: date !== booking.event_date }
 }
 
 /**
@@ -115,16 +160,22 @@ export function getCombinedMenu(events) {
 }
 
 // Scales the printed menu's font/tick-box size so the dish list always fits
-// the ~400px of vertical room actually available on one Kitchen Sheet page
-// (measured empirically against KitchenSheetDocument.jsx's fixed header/
-// date-time blocks/fields/team footer) — a continuous formula rather than
-// fixed tiers, so it degrades smoothly instead of jumping at a cutoff and
-// breaking again just past it. Caps at 30px (the "~30px and up" ask) for 7
-// dishes or fewer, which is as large as the page has room for anyway, and
-// floors at 11px so an unreasonably long menu shrinks rather than overflows.
+// the vertical room actually available on one Kitchen Sheet page (measured
+// empirically against KitchenSheetDocument.jsx's fixed header/blocks/fields/
+// team footer) — a continuous formula rather than fixed tiers, so it
+// degrades smoothly instead of jumping at a cutoff and breaking again just
+// past it. Caps at 30px (the "~30px and up" ask) for 7 dishes or fewer,
+// which is as large as the page has room for anyway, and floors at 11px so
+// an unreasonably long menu shrinks rather than overflows.
+//
+// AVAILABLE_PX is NOT the real measured budget — it's deliberately well
+// under it (measured ~374px once the Food Dispatch block grew to make room
+// for its own larger text; re-measure and re-tune this constant any time
+// KitchenSheetDocument.jsx's header/blocks/fields chrome changes size,
+// rather than assuming the old value still has headroom).
 export function getMenuFontScale(dishCount) {
   const n = Math.max(dishCount, 1)
-  const AVAILABLE_PX = 370
+  const AVAILABLE_PX = 300
   const raw = AVAILABLE_PX / (1.9 * n - 0.4)
   const fontSize = Math.max(11, Math.min(30, Math.round(raw)))
   return {
@@ -165,8 +216,11 @@ export function buildCopySummaryText({ dateStr, events, combinedMenu, conflicts 
 
   lines.push('', 'EVENTS')
   events.forEach((booking, i) => {
+    const dispatch = getDispatchInfo(booking)
+    const dispatchLabel = dispatch.time ? `Dispatch ${formatTime(dispatch.time)}` : 'Dispatch —'
+    const eventLabel = booking.event_time ? `Event ${formatTime(booking.event_time)}` : 'Event —'
     lines.push(
-      `${i + 1}. ${booking.clients?.name ?? 'Unknown client'} — ${booking.event_time ? formatTime(booking.event_time) : 'No time set'} · ${booking.venue || '—'} · ${booking.pax ?? '—'} pax`
+      `${i + 1}. ${booking.clients?.name ?? 'Unknown client'} — ${dispatchLabel} · ${eventLabel} · ${booking.venue || '—'} · ${booking.pax ?? '—'} pax`
     )
     lines.push(`   ${teamLine(getTeamParts(booking))}`)
   })

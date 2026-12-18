@@ -1,5 +1,5 @@
 import { formatTime } from '../../lib/utils'
-import { getMenuFontScale } from '../admin/prep/prepHelpers'
+import { getMenuFontScale, getDispatchInfo } from '../admin/prep/prepHelpers'
 
 // Internal kitchen-facing document — plain black-on-white, no branding, no
 // client-facing polish. Deliberately separate from the chef portal's own
@@ -22,6 +22,10 @@ const KITCHEN_STYLES = `
 .sns-kitchen .block-pax{background:#f5f5f5}
 .sns-kitchen .block-pax .block-value{font-size:52px;line-height:1.05}
 .sns-kitchen .block-pax .block-sub{font-size:14px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#555}
+.sns-kitchen .block-dispatch{background:#000;border-color:#000}
+.sns-kitchen .block-dispatch .block-label{color:#ccc}
+.sns-kitchen .block-dispatch .block-value{font-size:58px;line-height:1;color:#fff}
+.sns-kitchen .block-dispatch .block-sub{font-size:13px;font-weight:700;color:#ddd;margin-top:6px}
 .sns-kitchen .fields{display:flex;flex-direction:column;gap:12px;margin-bottom:14px;flex:none}
 .sns-kitchen .field{border:1.5px solid #000;border-radius:6px;padding:9px 14px}
 .sns-kitchen .field-label{font-size:12px;font-weight:700;text-transform:uppercase;color:#555}
@@ -63,11 +67,13 @@ function TeamLine({ label, name }) {
 }
 
 function KitchenPage({ booking, menuItems, team }) {
-  const dateBlock = formatDateBlock(booking.event_date)
+  const dispatch = getDispatchInfo(booking)
+  const dateBlock = formatDateBlock(dispatch.date)
   const scale = getMenuFontScale(menuItems.length)
   const clientName = booking.clients?.name ?? booking.client_name ?? 'Unknown client'
   const subtitle = [clientName, booking.event_type].filter(Boolean).join(' — ')
   const hasSpecialRequests = Boolean(booking.special_requests?.trim())
+  const eventStartsLabel = booking.event_time ? `Event starts ${formatTime(booking.event_time)}` : 'Event starts —'
 
   return (
     <div className="pg">
@@ -82,9 +88,10 @@ function KitchenPage({ booking, menuItems, team }) {
           <p className="block-value">{dateBlock.top}</p>
           <p className="block-sub">{dateBlock.sub}</p>
         </div>
-        <div className="block">
-          <p className="block-label">Time</p>
-          <p className="block-value">{booking.event_time ? formatTime(booking.event_time) : '—'}</p>
+        <div className="block block-dispatch">
+          <p className="block-label">Food Dispatch</p>
+          <p className="block-value">{dispatch.time ? formatTime(dispatch.time) : '—'}</p>
+          <p className="block-sub">{eventStartsLabel}</p>
         </div>
         <div className="block block-pax">
           <p className="block-label">Pax</p>

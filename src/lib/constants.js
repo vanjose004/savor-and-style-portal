@@ -383,6 +383,12 @@ export const DEFAULT_SERVICE_HOURS = 5
 export const EXTRA_HOUR_RATE = 1000
 export const LECHON_CHOPPING_FEE = 400
 
+// How many hours before an event's start the kitchen needs food out the
+// door — used only for the Prep Sheet / Kitchen Sheet's "Food Dispatch"
+// time, never the booking's own event_time (which stays exactly what the
+// client/contract/admin agreed to). Change this one number to retune it.
+export const DISPATCH_LEAD_HOURS = 3
+
 // PLACEHOLDER PRICING — flat rate per package, confirmed sample-only by the
 // business owner (2026-07-09), pending the real numbers from the separate
 // quotation app. Update here when finalized; this is the single place the
