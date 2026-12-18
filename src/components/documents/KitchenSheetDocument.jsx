@@ -14,16 +14,21 @@ const KITCHEN_STYLES = `
 .sns-kitchen .hdr{text-align:center;border-bottom:4px solid #000;padding-bottom:14px;margin-bottom:18px;flex:none}
 .sns-kitchen .title{font-size:38px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;margin:0}
 .sns-kitchen .subtitle{font-size:17px;margin-top:4px;color:#333}
-.sns-kitchen .blocks{display:flex;gap:20px;margin-bottom:18px;flex:none}
-.sns-kitchen .block{flex:1;border:3px solid #000;border-radius:8px;padding:14px;text-align:center}
-.sns-kitchen .block-label{font-size:13px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#555}
-.sns-kitchen .block-value{font-size:42px;font-weight:800;line-height:1.15;margin-top:2px}
-.sns-kitchen .block-sub{font-size:19px;font-weight:600;color:#333;margin-top:2px}
-.sns-kitchen .fields{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin-bottom:16px;flex:none}
-.sns-kitchen .field{border:1.5px solid #000;border-radius:6px;padding:10px 14px}
-.sns-kitchen .field-wide{grid-column:span 2}
+.sns-kitchen .blocks{display:flex;gap:14px;margin-bottom:16px;flex:none}
+.sns-kitchen .block{flex:1;border:3px solid #000;border-radius:8px;padding:10px 12px;text-align:center}
+.sns-kitchen .block-label{font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#555}
+.sns-kitchen .block-value{font-size:32px;font-weight:800;line-height:1.1;margin-top:2px}
+.sns-kitchen .block-sub{font-size:15px;font-weight:600;color:#333;margin-top:2px}
+.sns-kitchen .block-pax{background:#f5f5f5}
+.sns-kitchen .block-pax .block-value{font-size:52px;line-height:1.05}
+.sns-kitchen .block-pax .block-sub{font-size:14px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#555}
+.sns-kitchen .fields{display:flex;flex-direction:column;gap:12px;margin-bottom:14px;flex:none}
+.sns-kitchen .field{border:1.5px solid #000;border-radius:6px;padding:9px 14px}
 .sns-kitchen .field-label{font-size:12px;font-weight:700;text-transform:uppercase;color:#555}
 .sns-kitchen .field-value{font-size:19px;font-weight:600;margin-top:2px;white-space:pre-wrap}
+.sns-kitchen .field-special{border-width:1.5px}
+.sns-kitchen .field-special.has-content{border-width:4px;border-color:#000;background:#f7f7f7}
+.sns-kitchen .field-value-special{font-size:23px;font-weight:800;margin-top:3px;white-space:pre-wrap;line-height:1.25}
 .sns-kitchen .menu{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
 .sns-kitchen .menu-title{font-size:15px;font-weight:700;text-transform:uppercase;border-bottom:2px solid #000;padding-bottom:6px;margin-bottom:10px;flex:none}
 .sns-kitchen .menu-list{display:flex;flex-direction:column}
@@ -62,6 +67,7 @@ function KitchenPage({ booking, menuItems, team }) {
   const scale = getMenuFontScale(menuItems.length)
   const clientName = booking.clients?.name ?? booking.client_name ?? 'Unknown client'
   const subtitle = [clientName, booking.event_type].filter(Boolean).join(' — ')
+  const hasSpecialRequests = Boolean(booking.special_requests?.trim())
 
   return (
     <div className="pg">
@@ -80,6 +86,11 @@ function KitchenPage({ booking, menuItems, team }) {
           <p className="block-label">Time</p>
           <p className="block-value">{booking.event_time ? formatTime(booking.event_time) : '—'}</p>
         </div>
+        <div className="block block-pax">
+          <p className="block-label">Pax</p>
+          <p className="block-value">{booking.pax ?? '—'}</p>
+          <p className="block-sub">guests</p>
+        </div>
       </div>
 
       <div className="fields">
@@ -87,13 +98,9 @@ function KitchenPage({ booking, menuItems, team }) {
           <p className="field-label">Venue</p>
           <p className="field-value">{booking.venue || '—'}</p>
         </div>
-        <div className="field">
-          <p className="field-label">Guests</p>
-          <p className="field-value">{booking.pax ?? '—'}</p>
-        </div>
-        <div className="field field-wide">
+        <div className={`field field-special${hasSpecialRequests ? ' has-content' : ''}`}>
           <p className="field-label">Special Requests</p>
-          <p className="field-value">{booking.special_requests || 'None'}</p>
+          <p className="field-value-special">{booking.special_requests || 'None'}</p>
         </div>
       </div>
 
