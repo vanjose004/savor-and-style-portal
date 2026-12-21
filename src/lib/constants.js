@@ -387,7 +387,7 @@ export const LECHON_CHOPPING_FEE = 400
 // door — used only for the Prep Sheet / Kitchen Sheet's "Food Dispatch"
 // time, never the booking's own event_time (which stays exactly what the
 // client/contract/admin agreed to). Change this one number to retune it.
-export const DISPATCH_LEAD_HOURS = 3
+export const DISPATCH_LEAD_HOURS = 2
 
 // PLACEHOLDER PRICING — flat rate per package, confirmed sample-only by the
 // business owner (2026-07-09), pending the real numbers from the separate
