@@ -24,6 +24,7 @@ export default function EventLogisticsCard({ booking, hasCatering = true, onChan
       .from('staff')
       .select('id, name, role')
       .eq('is_active', true)
+      .eq('role', 'captain')
       .order('name')
       .then(({ data, error }) => {
         if (error) {

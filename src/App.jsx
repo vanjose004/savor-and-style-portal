@@ -53,6 +53,7 @@ import StaffEventDetail from './pages/staff/StaffEventDetail'
 import Payroll from './pages/staff/Payroll'
 import PayrollSubmit from './pages/staff/PayrollSubmit'
 import PayrollReport from './pages/staff/PayrollReport'
+import CaptainPortal from './pages/staff/CaptainPortal'
 import ChefLogin from './pages/chef/ChefLogin'
 import ChefDashboard from './pages/chef/ChefDashboard'
 import ChefEventDetail from './pages/chef/ChefEventDetail'
@@ -192,6 +193,7 @@ function App() {
                 <Route path="/staff/payroll/submit/:eventId" element={<PayrollSubmit />} />
                 <Route path="/staff/payroll/report/:reportId" element={<PayrollReport />} />
               </Route>
+              <Route path="/captain" element={<CaptainPortal />} />
             </Route>
 
             <Route path="/chef" element={<Navigate to="/chef/login" replace />} />

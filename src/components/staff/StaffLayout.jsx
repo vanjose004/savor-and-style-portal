@@ -43,6 +43,10 @@ export default function StaffLayout() {
     return <Navigate to={DRIVER_ONLY_PATH} replace />
   }
 
+  if (profile?.role === 'captain') {
+    return <Navigate to="/captain" replace />
+  }
+
   return (
     <div className="min-h-screen bg-cream">
       <header className="bg-wine text-warm-white">
