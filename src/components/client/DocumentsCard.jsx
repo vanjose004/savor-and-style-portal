@@ -13,6 +13,7 @@ import PrintPortal from '../documents/PrintPortal'
 export default function DocumentsCard({ accessToken, booking }) {
   const [menuItems, setMenuItems] = useState([])
   const [payments, setPayments] = useState([])
+  const [menuCatalog, setMenuCatalog] = useState([])
   const [loading, setLoading] = useState(true)
   const [generatingId, setGeneratingId] = useState(null)
   const [showPrint, setShowPrint] = useState(false)
@@ -22,13 +23,15 @@ export default function DocumentsCard({ accessToken, booking }) {
 
     async function load() {
       setLoading(true)
-      const [menuResult, paymentsResult] = await Promise.all([
+      const [menuResult, paymentsResult, catalogResult] = await Promise.all([
         supabase.rpc('get_booking_menu_items_by_token', { p_access_token: accessToken }),
         supabase.rpc('get_booking_payments_by_token', { p_access_token: accessToken }),
+        supabase.from('menu_master').select('dish_name, category, is_available'),
       ])
       if (cancelled) return
       if (!menuResult.error) setMenuItems(menuResult.data ?? [])
       if (!paymentsResult.error) setPayments(paymentsResult.data ?? [])
+      if (!catalogResult.error) setMenuCatalog(catalogResult.data ?? [])
       setLoading(false)
     }
 
@@ -98,7 +101,7 @@ export default function DocumentsCard({ accessToken, booking }) {
 
       {showPrint && (
         <PrintPortal onDone={() => setShowPrint(false)}>
-          <BookingDocument booking={booking} menuItems={menuItems} payments={payments} />
+          <BookingDocument booking={booking} menuItems={menuItems} payments={payments} menuCatalog={menuCatalog} />
         </PrintPortal>
       )}
     </Card>

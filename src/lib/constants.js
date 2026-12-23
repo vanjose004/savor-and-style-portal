@@ -2,6 +2,10 @@ import { formatCurrency } from './utils'
 
 export const BUSINESS = {
   name: 'Savor and Style Catering Services',
+  // Shown as "Formerly Estrella Catering Services" on the Booking Form &
+  // Contract document (every page header, the Page 3 intro, and the Page 5
+  // signature block) — kept here so it only needs updating in one place.
+  formerName: 'Estrella Catering Services',
   legalName: 'V&A Estrella Catering Services',
   address: '1185 Tabing Ilog, Sta. Clara, Santa Maria, Bulacan',
   displayLocation: 'Sta. Maria, Bulacan | Serving Metro Manila & Nearby Areas',
@@ -370,6 +374,11 @@ export function formatFreebie(freebie) {
 
   return `${name} (${quantity} ${unit}${quantity === 1 ? '' : 's'})`
 }
+
+// A booking's package tier for the printed Booking Form & Contract (Page 1
+// checkboxes) and the Bookings table filter — deliberately separate from the
+// unrelated "Package 1".."Package 4" admin-quoting labels in menu_package.
+export const PACKAGE_TIERS = ['Bronze', 'Silver', 'Gold', 'Custom']
 
 export const RESERVATION_FEE = 5000
 export const CREDIT_CARD_FEE_RATE = 0.035

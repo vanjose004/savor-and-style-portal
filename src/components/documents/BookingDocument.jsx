@@ -1,4 +1,4 @@
-import { BUSINESS } from '../../lib/constants'
+import { BUSINESS, PACKAGE_TIERS } from '../../lib/constants'
 import { formatDate, formatTime } from '../../lib/utils'
 
 // Reproduces references/contract/portal-contract-reference/contract-reference.html
@@ -45,101 +45,85 @@ const DOCUMENT_STYLES = `
 }
 `
 
-const MENU_LIST = [
-  {
-    name: 'Pork Dishes',
-    dishes: [
-      'Pork Hamonado',
-      'Pork Asado',
-      'Creamy Menudo in Butter',
-      'Filipino Menudo',
-      'Hickory Pork',
-      'Crispy Pork Kare-Kare',
-      'Kapampangan Asadong Matua',
-    ],
-  },
-  {
-    name: 'Chicken Dishes',
-    dishes: [
-      'Chicken Alexander',
-      'Creamy Chicken with Pineapples',
-      'Chicken Pastel',
-      'Chinese Style Roasted Chicken',
-      'Chicken Afritada',
-      'Chicken Buffalo',
-      'Chicken Rosemary',
-      'Chicken BBQ',
-    ],
-  },
-  {
-    name: 'Beef Dishes',
-    dishes: [
-      'Beef Broccoli',
-      'Beef Caldereta',
-      'Creamy Beef in Mushroom',
-      'Beef Salpicao',
-      'Beef Kare-Kare',
-      'Beef Pares (Chinese Spice)',
-    ],
-  },
-  {
-    name: 'Pasta and Noodles',
-    dishes: [
-      'Filipino Spaghetti',
-      'Italian Spaghetti (a bit sour)',
-      'Carbonara',
-      'Tuna Carbonara',
-      'Chicken Alfredo',
-      'Pancit Grande (any pancit by request)',
-      'Pesto Pasta',
-      'Charlie Chan Pasta',
-    ],
-  },
-  {
-    name: 'Vegetable Dishes',
-    dishes: [
-      'Mixed Veggies',
-      'Chopsuey (Creamy or Original)',
-      'Caesar Salad',
-      'Lumpiang Gulay',
-      'Stir-Fry Mongolian Vegetables',
-      'Tofu with Beans in Oyster Sauce',
-    ],
-  },
-  {
-    name: 'Fish and Seafood',
-    dishes: [
-      'Fish Fillet in White Sauce',
-      'Fish Fillet in Sweet and Sour Sauce',
-      'Fish Fillet in Sweet Lemon Sauce',
-      'Fish Fillet in Thousand Island Sauce',
-      'Fish Fillet and Tofu in Oyster Sauce',
-      'Mixed Seafood in Butter and Garlic',
-    ],
-  },
-  {
-    name: 'Juice and Drinks',
-    dishes: ['Blue Lemonade', 'Red Tea', 'Lemon Iced Tea', 'Cucumber Lemonade', 'Black Gulaman'],
-  },
-  {
-    name: 'Desserts',
-    dishes: [
-      'Panna Cotta',
-      'Buko Pandan',
-      'Mango Tapioca',
-      'Coffee Jelly',
-      'Fruit Salad',
-      'Ube Jelly Tapioca',
-      'Strawberry Jelly Tapioca',
-      'Choco Jelly Tapioca',
-    ],
-  },
-]
+// The printed Menu List (Page 2) is built live from the `menu_master` catalog
+// (same table the admin's menu picker and the client's dish-suggestion picker
+// read from) instead of a second hardcoded copy — the two could silently
+// drift apart otherwise, which is exactly what caused confirmed dishes to go
+// unticked before this. "Kids" is its own menu system (shown separately on
+// the booking detail page for kiddie events), not a Page 2 food category.
+const CATEGORY_ORDER = ['Pork', 'Chicken', 'Beef', 'Pasta', 'Vegetable', 'Fish', 'Juice', 'Dessert']
+const CATEGORY_LABELS = {
+  Pork: 'Pork Dishes',
+  Chicken: 'Chicken Dishes',
+  Beef: 'Beef Dishes',
+  Pasta: 'Pasta and Noodles',
+  Vegetable: 'Vegetable Dishes',
+  Fish: 'Fish and Seafood',
+  Juice: 'Juice and Drinks',
+  Dessert: 'Desserts',
+}
 
-// Ticked from booking.package_tier — a dedicated field (set via
-// PackageTierCard in the admin drawer), separate from booking.menu_package
-// ("Package 1".."Package 4", the unrelated admin-quoting label).
-const PACKAGE_TIERS = ['Bronze', 'Silver', 'Gold', 'Custom']
+function buildMenuGroups(menuCatalog) {
+  const byCategory = new Map(CATEGORY_ORDER.map((cat) => [cat, []]))
+  for (const dish of menuCatalog) {
+    if (dish.is_available === false) continue
+    const bucket = byCategory.get(dish.category)
+    if (bucket) bucket.push(dish.dish_name)
+  }
+  return CATEGORY_ORDER.filter((cat) => byCategory.get(cat).length > 0).map((cat) => ({
+    name: CATEGORY_LABELS[cat],
+    dishes: byCategory.get(cat),
+  }))
+}
+
+// Splits ordered groups into `columnCount` contiguous, balanced columns —
+// minimizing the tallest column (classic "split array into K parts" binary
+// search) rather than a fixed slice, so the layout stays balanced as dishes
+// are added to or removed from menu_master, without re-ordering categories.
+function splitIntoColumns(groups, columnCount) {
+  if (groups.length === 0) return Array.from({ length: columnCount }, () => [])
+  const sizes = groups.map((g) => g.dishes.length)
+  const total = sizes.reduce((a, b) => a + b, 0)
+
+  const columnsNeededForCap = (cap) => {
+    let columns = 1
+    let current = 0
+    for (const size of sizes) {
+      if (current > 0 && current + size > cap) {
+        columns += 1
+        current = size
+      } else {
+        current += size
+      }
+    }
+    return columns
+  }
+
+  let lo = Math.max(...sizes)
+  let hi = total
+  while (lo < hi) {
+    const mid = Math.floor((lo + hi) / 2)
+    if (columnsNeededForCap(mid) <= columnCount) hi = mid
+    else lo = mid + 1
+  }
+  const cap = lo
+
+  const columns = []
+  let current = []
+  let currentTotal = 0
+  for (const group of groups) {
+    if (current.length > 0 && currentTotal + group.dishes.length > cap) {
+      columns.push(current)
+      current = []
+      currentTotal = 0
+    }
+    current.push(group)
+    currentTotal += group.dishes.length
+  }
+  if (current.length > 0) columns.push(current)
+  while (columns.length < columnCount) columns.push([])
+  return columns
+}
 
 // Admin queries return `booking.clients.{name,phone,address}`, while the
 // client-portal RPC returns flat `booking.client_*` fields — same
@@ -170,7 +154,8 @@ function normalize(text) {
 function formatPeso(amount) {
   const value = Number(amount)
   if (!Number.isFinite(value)) return ''
-  return `₱${value.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+  const sign = value < 0 ? '-' : ''
+  return `${sign}₱${Math.abs(value).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 }
 
 function Check({ checked }) {
@@ -190,13 +175,15 @@ function Field({ label, value, span }) {
   )
 }
 
-function PageFooter({ page }) {
+function PageFooter({ page, total }) {
   return (
     <div className="ft">
       <span>
         {BUSINESS.name} &middot; {BUSINESS.address} &middot; {BUSINESS.phone}
       </span>
-      <span style={{ whiteSpace: 'nowrap' }}>Page {page} of 5 &nbsp;&middot;&nbsp; Client initials: ______</span>
+      <span style={{ whiteSpace: 'nowrap' }}>
+        Page {page} of {total} &nbsp;&middot;&nbsp; Client initials: ______
+      </span>
     </div>
   )
 }
@@ -210,7 +197,7 @@ function Watermark({ show }) {
   )
 }
 
-function PlainHeader({ title, subtitle }) {
+function PlainHeader({ title }) {
   return (
     <div
       style={{
@@ -253,25 +240,45 @@ function PlainHeader({ title, subtitle }) {
             fontWeight: 600,
           }}
         >
-          {subtitle}
+          {BUSINESS.name} &middot; Formerly {BUSINESS.formerName}
         </div>
       </div>
     </div>
   )
 }
 
-export default function BookingDocument({ booking, menuItems = [], payments = [], watermark = false }) {
+const TOTAL_PAGES = 5
+
+export default function BookingDocument({ booking, menuItems = [], payments = [], menuCatalog = [], watermark = false }) {
   const client = getClientInfo(booking)
   const catering = hasCatering(booking)
-  const confirmedDishNames = new Set(
-    menuItems.filter((item) => item.status === 'confirmed').map((item) => normalize(item.dish_name))
-  )
+  const menuGroups = buildMenuGroups(menuCatalog)
+  const menuColumns = splitIntoColumns(menuGroups, 3)
+  const allMenuDishNames = new Set(menuGroups.flatMap((group) => group.dishes.map((dish) => normalize(dish))))
+  const confirmedItems = menuItems.filter((item) => item.status === 'confirmed')
+  const confirmedDishNames = new Set(confirmedItems.map((item) => normalize(item.dish_name)))
+  // Confirmed dishes that don't match any name on the printed Menu List
+  // (e.g. a one-off special request) would otherwise just disappear — list
+  // them on the "Special dish in mind" line instead.
+  const unmatchedDishes = confirmedItems
+    .filter((item) => !allMenuDishNames.has(normalize(item.dish_name)))
+    .map((item) => item.dish_name)
+    .filter(Boolean)
   const freebies = booking.freebies ?? []
   const hasCakeTable = freebies.some((f) => normalize(f.name) === 'cake table')
   const hasBackdropFreebie = freebies.some((f) => normalize(f.name).includes('backdrop'))
   const hasStyling = (booking.services ?? []).includes('styling')
   const paymentMethods = new Set(payments.map((p) => normalize(p.payment_method)))
-  const downpayment50 = Number.isFinite(Number(booking.total_amount)) ? Number(booking.total_amount) * 0.5 : null
+  const totalAmount = Number(booking.total_amount)
+  const totalPaid = payments.reduce((sum, p) => sum + (Number(p.amount) || 0), 0)
+  // Balance always comes from payment history (Total Contract Cost minus
+  // every payment on record), not the separate booking.balance column,
+  // which can drift out of sync with what Payments actually shows.
+  const balanceRemaining = Number.isFinite(totalAmount) ? totalAmount - totalPaid : null
+  // 50% Downpayment is half of Total Contract Cost. The reservation fee is
+  // not added on top of it — it's one of the payments counted in totalPaid
+  // above, so it already counts toward reaching that 50%.
+  const downpayment50 = Number.isFinite(totalAmount) ? totalAmount * 0.5 : null
 
   return (
     <div className="sns-doc">
@@ -321,7 +328,7 @@ export default function BookingDocument({ booking, menuItems = [], payments = []
                 fontWeight: 600,
               }}
             >
-              Savor and Style Catering Services &middot; Formerly Estrella&rsquo;s Catering Services
+              {BUSINESS.name} &middot; Formerly {BUSINESS.formerName}
             </div>
           </div>
           <div style={{ marginLeft: 'auto', display: 'flex', flexDirection: 'column', gap: 2, width: 170 }}>
@@ -396,7 +403,10 @@ export default function BookingDocument({ booking, menuItems = [], payments = []
             <Field label="Total Contract Cost (₱)" value={formatPeso(booking.total_amount)} />
             <Field label="Reservation Fee (₱5,000)" value={formatPeso(booking.reservation_fee)} />
             <Field label="50% Downpayment (₱)" value={downpayment50 !== null ? formatPeso(downpayment50) : ''} />
-            <Field label="Balance (₱)" value={formatPeso(booking.balance)} />
+            <Field
+              label="Balance (remaining) (₱)"
+              value={balanceRemaining !== null ? formatPeso(balanceRemaining) : ''}
+            />
           </div>
           <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap', alignItems: 'center', paddingTop: 2 }}>
             <span className="l">Paid via</span>
@@ -480,49 +490,41 @@ export default function BookingDocument({ booking, menuItems = [], payments = []
             <div className="v" />
           </div>
         </div>
-        <PageFooter page={1} />
+        <PageFooter page={1} total={TOTAL_PAGES} />
       </div>
 
       {/* Page 2 — Menu List */}
       <div className="pg">
         <Watermark show={watermark} />
-        <PlainHeader title="MENU LIST" subtitle="Tick your choices &middot; Final menu confirmed 2&ndash;3 days before your event" />
+        <PlainHeader title="MENU LIST" />
         <div className="bd" style={{ paddingTop: 14, gap: 14 }}>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2,minmax(0,1fr))', gap: '12px 28px' }}>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              {MENU_LIST.slice(0, 3).map((group) => (
-                <MenuGroup key={group.name} group={group} confirmedDishNames={confirmedDishNames} />
-              ))}
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              {MENU_LIST.slice(3, 6).map((group) => (
-                <MenuGroup key={group.name} group={group} confirmedDishNames={confirmedDishNames} />
-              ))}
-            </div>
-          </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2,minmax(0,1fr))', gap: '12px 28px' }}>
-            {MENU_LIST.slice(6, 8).map((group) => (
-              <MenuGroup key={group.name} group={group} confirmedDishNames={confirmedDishNames} />
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,minmax(0,1fr))', gap: '14px 24px' }}>
+            {menuColumns.map((column, i) => (
+              <div key={i} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                {column.map((group) => (
+                  <MenuGroup key={group.name} group={group} confirmedDishNames={confirmedDishNames} />
+                ))}
+              </div>
             ))}
           </div>
           <div className="co" style={{ marginTop: 'auto' }}>
             <b>Good to know:</b> Steamed rice, water and ice are included. Menu availability depends on market
-            supply, and late changes are subject to availability. Special dish in mind? Write it here:
-            ______________________________________
+            supply, and late changes are subject to availability. Special dish in mind? Write it here:{' '}
+            {unmatchedDishes.length > 0 ? unmatchedDishes.join(', ') : '______________________________________'}
           </div>
         </div>
-        <PageFooter page={2} />
+        <PageFooter page={2} total={TOTAL_PAGES} />
       </div>
 
       {/* Page 3 — Terms and Conditions, Part 1 */}
       <div className="pg">
         <Watermark show={watermark} />
-        <PlainHeader title="TERMS AND CONDITIONS" subtitle="Catering Service Contract and Agreement &middot; Part 1 of 3" />
+        <PlainHeader title="TERMS AND CONDITIONS" />
         <div className="bd" style={{ paddingTop: 14, gap: 14 }}>
           <p style={{ margin: 0, fontSize: 12.5, lineHeight: 1.5 }}>
-            This Agreement is between <b>Savor and Style Catering Services</b> (the &ldquo;Caterer&rdquo;) and the
-            Client named on the Booking Form (Page 1). Please read every term. They protect both of us and keep
-            your event running smoothly.
+            This Agreement is between <b>{BUSINESS.name}</b> (formerly {BUSINESS.formerName}) (the
+            &ldquo;Caterer&rdquo;) and the Client named on the Booking Form (Page 1). Please read every term. They
+            protect both of us and keep your event running smoothly.
           </p>
 
           <div>
@@ -641,13 +643,13 @@ export default function BookingDocument({ booking, menuItems = [], payments = []
             </div>
           </div>
         </div>
-        <PageFooter page={3} />
+        <PageFooter page={3} total={TOTAL_PAGES} />
       </div>
 
       {/* Page 4 — Terms and Conditions, Part 2 */}
       <div className="pg">
         <Watermark show={watermark} />
-        <PlainHeader title="TERMS AND CONDITIONS" subtitle="Catering Service Contract and Agreement &middot; Part 2" />
+        <PlainHeader title="TERMS AND CONDITIONS" />
         <div className="bd" style={{ paddingTop: 14, gap: 14 }}>
           <div>
             <div className="ct">
@@ -744,13 +746,13 @@ export default function BookingDocument({ booking, menuItems = [], payments = []
             </ul>
           </div>
         </div>
-        <PageFooter page={4} />
+        <PageFooter page={4} total={TOTAL_PAGES} />
       </div>
 
       {/* Page 5 — Delivery and Signatures */}
       <div className="pg">
         <Watermark show={watermark} />
-        <PlainHeader title="DELIVERY AND SIGNATURES" subtitle="Catering Service Contract and Agreement &middot; Part 3" />
+        <PlainHeader title="DELIVERY AND SIGNATURES" />
         <div className="bd" style={{ paddingTop: 14, gap: 14 }}>
           <div>
             <div className="ct">
@@ -832,7 +834,9 @@ export default function BookingDocument({ booking, menuItems = [], payments = []
             <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
               <div style={{ height: 56, borderBottom: '1.5px solid #1F1A17' }} />
               <span className="l">Authorized representative</span>
-              <span style={{ fontSize: 12, color: '#4a3f38' }}>Savor and Style Catering Services</span>
+              <span style={{ fontSize: 12, color: '#4a3f38' }}>
+                {BUSINESS.name} (formerly {BUSINESS.formerName})
+              </span>
               <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', marginTop: 6 }}>
                 <span className="l">Printed name</span>
                 <div className="v" style={{ flex: 1 }} />
@@ -855,7 +859,7 @@ export default function BookingDocument({ booking, menuItems = [], payments = []
             </div>
           </div>
         </div>
-        <PageFooter page={5} />
+        <PageFooter page={5} total={TOTAL_PAGES} />
       </div>
     </div>
   )
@@ -864,9 +868,11 @@ export default function BookingDocument({ booking, menuItems = [], payments = []
 function MenuGroup({ group, confirmedDishNames }) {
   return (
     <div>
-      <div className="ct">{group.name}</div>
+      <div className="ct" style={{ fontSize: 17, marginBottom: 3 }}>
+        {group.name}
+      </div>
       {group.dishes.map((dish) => (
-        <div className="cb" key={dish} style={{ padding: '2px 0', fontSize: 12.5 }}>
+        <div className="cb" key={dish} style={{ padding: '1.5px 0', fontSize: 12, lineHeight: 1.25 }}>
           <Check checked={confirmedDishNames.has(normalize(dish))} />
           <span>{dish}</span>
         </div>

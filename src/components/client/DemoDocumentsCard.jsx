@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { FileSignature, Receipt, Download, Printer } from 'lucide-react'
+import { supabase } from '../../lib/supabase'
 import Card from '../ui/Card'
 import Button from '../ui/Button'
 import { formatCurrency, formatDateTime } from '../../lib/utils'
@@ -12,6 +13,23 @@ import { DEMO_BOOKING, DEMO_MENU_ITEMS_DETAILED, DEMO_PAYMENT } from '../../lib/
 export default function DemoDocumentsCard() {
   const [generatingId, setGeneratingId] = useState(null)
   const [showPrint, setShowPrint] = useState(false)
+  // menu_master is publicly readable (same catalog the real admin/client menu
+  // pickers use) — fetched live here too, so the sample document's Menu List
+  // always matches the real one instead of carrying its own hardcoded copy.
+  const [menuCatalog, setMenuCatalog] = useState([])
+
+  useEffect(() => {
+    let cancelled = false
+    supabase
+      .from('menu_master')
+      .select('dish_name, category, is_available')
+      .then(({ data, error }) => {
+        if (!cancelled && !error) setMenuCatalog(data ?? [])
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   const handleGenerate = async (id, generate) => {
     setGeneratingId(id)
@@ -64,7 +82,13 @@ export default function DemoDocumentsCard() {
 
       {showPrint && (
         <PrintPortal onDone={() => setShowPrint(false)}>
-          <BookingDocument booking={DEMO_BOOKING} menuItems={DEMO_MENU_ITEMS_DETAILED} payments={[]} watermark />
+          <BookingDocument
+            booking={DEMO_BOOKING}
+            menuItems={DEMO_MENU_ITEMS_DETAILED}
+            payments={[DEMO_PAYMENT]}
+            menuCatalog={menuCatalog}
+            watermark
+          />
         </PrintPortal>
       )}
     </Card>

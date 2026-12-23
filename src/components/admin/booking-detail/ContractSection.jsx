@@ -49,9 +49,10 @@ export default function ContractSection({ booking, onChange }) {
 
   const handlePrint = async () => {
     setPreparing(true)
-    const [menuRes, paymentsRes] = await Promise.all([
+    const [menuRes, paymentsRes, catalogRes] = await Promise.all([
       supabase.from('booking_menu_items').select('*').eq('booking_id', booking.id),
-      supabase.from('payments').select('payment_method').eq('booking_id', booking.id),
+      supabase.from('payments').select('amount, payment_method').eq('booking_id', booking.id),
+      supabase.from('menu_master').select('dish_name, category, is_available'),
     ])
     setPreparing(false)
 
@@ -63,8 +64,12 @@ export default function ContractSection({ booking, onChange }) {
       showToast(paymentsRes.error.message, 'error')
       return
     }
+    if (catalogRes.error) {
+      showToast(catalogRes.error.message, 'error')
+      return
+    }
 
-    setPrintData({ menuItems: menuRes.data ?? [], payments: paymentsRes.data ?? [] })
+    setPrintData({ menuItems: menuRes.data ?? [], payments: paymentsRes.data ?? [], menuCatalog: catalogRes.data ?? [] })
   }
 
   const handleMarkSigned = async () => {
@@ -133,7 +138,12 @@ export default function ContractSection({ booking, onChange }) {
 
       {printData && (
         <PrintPortal onDone={() => setPrintData(null)}>
-          <BookingDocument booking={booking} menuItems={printData.menuItems} payments={printData.payments} />
+          <BookingDocument
+            booking={booking}
+            menuItems={printData.menuItems}
+            payments={printData.payments}
+            menuCatalog={printData.menuCatalog}
+          />
         </PrintPortal>
       )}
     </Card>

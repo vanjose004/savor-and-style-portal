@@ -1,11 +1,10 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../../../lib/supabase'
 import { useToast } from '../../../hooks/useToast'
+import { PACKAGE_TIERS } from '../../../lib/constants'
 import Card from '../../ui/Card'
 import Button from '../../ui/Button'
 import Select from '../../ui/Select'
-
-const PACKAGE_TIERS = ['Bronze', 'Silver', 'Gold', 'Custom']
 
 // A separate field from booking.menu_package ("Package 1".."Package 4", the
 // admin quoting label) — confirmed unrelated naming schemes, so this is its

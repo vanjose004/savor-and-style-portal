@@ -24,11 +24,16 @@ import StatusBadge from '../../components/ui/StatusBadge'
 import Spinner from '../../components/ui/Spinner'
 import EmptyState from '../../components/ui/EmptyState'
 import ErrorBanner from '../../components/ui/ErrorBanner'
-import { BOOKING_STATUSES, EVENT_TYPES, SERVICE_TYPES, SERVICE_TYPE_LABELS } from '../../lib/constants'
+import { BOOKING_STATUSES, EVENT_TYPES, PACKAGE_TIERS, SERVICE_TYPES, SERVICE_TYPE_LABELS } from '../../lib/constants'
 import { cn, formatCurrency, formatDate, formatTime, getPaymentProgress, getMonthBounds, getWeekBounds } from '../../lib/utils'
 
 const STATUS_OPTIONS = BOOKING_STATUSES.map((s) => ({ value: s, label: s.charAt(0).toUpperCase() + s.slice(1) }))
 const SERVICE_OPTIONS = SERVICE_TYPES.map((value) => ({ value, label: SERVICE_TYPE_LABELS[value] }))
+const PACKAGE_TIER_OPTIONS = PACKAGE_TIERS
+const PAYMENT_STATUS_OPTIONS = [
+  { value: 'paid', label: 'Fully Paid' },
+  { value: 'balance', label: 'Has Balance' },
+]
 const SERVICE_BADGE_COLOR = { catering: 'wine', styling: 'gold', rentals: 'blue' }
 const COLUMNS_STORAGE_KEY = 'admin:bookings-table-columns'
 const MOBILE_DEFAULT_KEYS = ['client', 'event_date', 'pax', 'status', 'balance']
@@ -41,6 +46,89 @@ function getConfirmedDishes(booking) {
   return (booking.booking_menu_items ?? []).filter((item) => item.status === 'confirmed').map((item) => item.dish_name)
 }
 
+// Strips accents/diacritics and lowercases, so search is both case- and
+// accent-insensitive (e.g. "jose" matches "José").
+function normalizeText(value) {
+  return (value ?? '')
+    .toString()
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+}
+
+function escapeRegExp(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
+// Every plausible way an admin might type this event's date, so a search
+// token like "dec", "6", "12/6" or "2026-12-06" each independently match —
+// combined (AND) with other typed words, this is what lets "dec 6" or
+// "6 dec" narrow correctly without the two words needing to appear together
+// as one phrase anywhere.
+function buildDateTokens(dateStr) {
+  if (!dateStr) return ''
+  const [y, m, d] = dateStr.split('-').map(Number)
+  if (!y || !m || !d) return ''
+  const date = new Date(Date.UTC(y, m - 1, d))
+  const monthLong = date.toLocaleString('en-US', { month: 'long', timeZone: 'UTC' })
+  const monthShort = date.toLocaleString('en-US', { month: 'short', timeZone: 'UTC' })
+  const mm = String(m).padStart(2, '0')
+  const dd = String(d).padStart(2, '0')
+  return [dateStr, `${m}/${d}`, `${mm}/${dd}`, `${m}/${d}/${y}`, `${mm}/${dd}/${y}`, monthLong, monthShort, d, dd, y].join(
+    ' '
+  )
+}
+
+// One normalized, space-joined blob per booking covering every field the
+// search box should reach — phone appears both as typed (with dashes/spaces)
+// and digits-only, so "0917-123" and "09171234567" both match the same
+// stored "0917-123-4567" without needing to strip query tokens separately.
+function buildSearchHaystack(booking) {
+  const client = booking.clients ?? {}
+  const phoneRaw = client.phone ?? ''
+  const phoneDigits = phoneRaw.replace(/\D/g, '')
+  const statusLabel = booking.status ? booking.status.charAt(0).toUpperCase() + booking.status.slice(1) : ''
+  const parts = [
+    booking.booking_code,
+    client.name,
+    phoneRaw,
+    phoneDigits,
+    booking.event_type,
+    booking.venue,
+    booking.event_motif,
+    booking.special_requests,
+    booking.status,
+    statusLabel,
+    booking.package_tier,
+    buildDateTokens(booking.event_date),
+  ]
+  return normalizeText(parts.filter(Boolean).join(' '))
+}
+
+// Wraps whichever parts of `text` match any current search word in <mark>,
+// so a match is visible right in the table, not just implied by the row
+// being present at all. Uses the raw (pre-normalize) typed words with a
+// case-insensitive regex — good enough for highlighting purposes even though
+// the underlying filter match is accent-insensitive too.
+function HighlightText({ text, tokens }) {
+  const value = text == null ? '' : String(text)
+  if (!value || !tokens || tokens.length === 0) return value
+  const pattern = tokens.map(escapeRegExp).filter(Boolean).join('|')
+  if (!pattern) return value
+  const splitRegex = new RegExp(`(${pattern})`, 'gi')
+  const testRegex = new RegExp(`^(?:${pattern})$`, 'i')
+  const parts = value.split(splitRegex)
+  return parts.map((part, i) =>
+    part !== '' && testRegex.test(part) ? (
+      <mark key={i} className="bg-gold/50 text-text-dark rounded-sm">
+        {part}
+      </mark>
+    ) : (
+      part
+    )
+  )
+}
+
 // Client first, not Event Date — the mobile layout freezes this column
 // while the rest of the table scrolls horizontally underneath it, so it
 // needs to actually be the leftmost column, not just conceptually "the
@@ -50,7 +138,7 @@ const COLUMNS = [
     key: 'client',
     label: 'Client',
     value: (b) => b.clients?.name ?? '',
-    render: (b) => b.clients?.name ?? '—',
+    render: (b, ctx) => (b.clients?.name ? <HighlightText text={b.clients.name} tokens={ctx?.searchTokens} /> : '—'),
   },
   {
     key: 'event_date',
@@ -62,7 +150,7 @@ const COLUMNS = [
     key: 'event_type',
     label: 'Type',
     value: (b) => b.event_type ?? '',
-    render: (b) => b.event_type || '—',
+    render: (b, ctx) => (b.event_type ? <HighlightText text={b.event_type} tokens={ctx?.searchTokens} /> : '—'),
   },
   {
     key: 'services',
@@ -102,13 +190,13 @@ const COLUMNS = [
     key: 'event_motif',
     label: 'Motif',
     value: (b) => b.event_motif ?? '',
-    render: (b) => b.event_motif || '—',
+    render: (b, ctx) => (b.event_motif ? <HighlightText text={b.event_motif} tokens={ctx?.searchTokens} /> : '—'),
   },
   {
     key: 'venue',
     label: 'Venue',
     value: (b) => b.venue ?? '',
-    render: (b) => b.venue || '—',
+    render: (b, ctx) => (b.venue ? <HighlightText text={b.venue} tokens={ctx?.searchTokens} /> : '—'),
   },
   {
     key: 'menu',
@@ -262,6 +350,7 @@ function BulkEditServicesModal({ open, onClose, onApply, applying, count }) {
 }
 
 const SAVED_VIEWS = [
+  { key: 'upcoming', label: 'Upcoming' },
   { key: 'today', label: 'Today' },
   { key: 'thisWeek', label: 'This Week' },
   { key: 'thisMonth', label: 'This Month' },
@@ -293,7 +382,15 @@ export default function BookingsList() {
   const [loadError, setLoadError] = useState(null)
   const [searchInput, setSearchInput] = useState('')
   const [search, setSearch] = useState('')
-  const [filters, setFilters] = useState({ status: '', eventType: '', service: '', dateFrom: '', dateTo: '' })
+  const [filters, setFilters] = useState({
+    status: '',
+    eventType: '',
+    service: '',
+    packageTier: '',
+    paymentStatus: '',
+    dateFrom: '',
+    dateTo: '',
+  })
   const [activeView, setActiveView] = useState(null)
   const [sort, setSort] = useState({ key: 'event_date', dir: 'asc' })
   const [visibleKeys, setVisibleKeys] = useState(loadVisibleColumns)
@@ -304,7 +401,7 @@ export default function BookingsList() {
   const [deleting, setDeleting] = useState(false)
 
   useEffect(() => {
-    const timeout = setTimeout(() => setSearch(searchInput.trim().toLowerCase()), 300)
+    const timeout = setTimeout(() => setSearch(searchInput.trim()), 250)
     return () => clearTimeout(timeout)
   }, [searchInput])
 
@@ -318,7 +415,7 @@ export default function BookingsList() {
     const { data, error } = await supabase
       .from('bookings')
       .select(
-        'id, booking_code, event_date, event_time, buffet_time, event_type, event_motif, venue, pax, status, services, total_amount, balance, captain_id, captain:staff(name), clients(name), booking_menu_items(dish_name, status)'
+        'id, booking_code, event_date, event_time, buffet_time, event_type, event_motif, venue, pax, status, services, special_requests, package_tier, total_amount, balance, captain_id, captain:staff(name), clients(name, phone), booking_menu_items(dish_name, status)'
       )
       .order('event_date', { ascending: false })
 
@@ -349,39 +446,86 @@ export default function BookingsList() {
 
   const handleClearFilters = () => {
     setSearchInput('')
-    setFilters({ status: '', eventType: '', service: '', dateFrom: '', dateTo: '' })
+    setFilters({ status: '', eventType: '', service: '', packageTier: '', paymentStatus: '', dateFrom: '', dateTo: '' })
     setActiveView(null)
   }
 
   const hasActiveFilters = Boolean(
-    search || filters.status || filters.eventType || filters.service || filters.dateFrom || filters.dateTo || activeView
+    search ||
+      filters.status ||
+      filters.eventType ||
+      filters.service ||
+      filters.packageTier ||
+      filters.paymentStatus ||
+      filters.dateFrom ||
+      filters.dateTo ||
+      activeView
   )
+
+  // Raw (case-preserved) typed words, for highlighting matched text in the
+  // table — kept separate from the normalized tokens used for matching below.
+  const rawSearchTokens = useMemo(() => search.split(/\s+/).filter(Boolean), [search])
+
+  // Each typed word must match SOMEWHERE in a booking (AND across words, OR
+  // across fields) — accent/case-insensitive and independent of word order,
+  // which is what makes "wu corporate" or "6 dec" work.
+  const searchTokens = useMemo(() => normalizeText(search).split(/\s+/).filter(Boolean), [search])
+
+  // Recomputed only when the fetched data changes, not on every keystroke.
+  const searchIndex = useMemo(() => {
+    const map = new Map()
+    for (const b of bookings) map.set(b.id, buildSearchHaystack(b))
+    return map
+  }, [bookings])
+
+  // Every filter except the Upcoming/Past/saved-view dimension — split out so
+  // Upcoming and Past can each show how many of the CURRENT search+filter
+  // results fall into them, without the chip itself narrowing that count.
+  const passesCommonFilters = (b) => {
+    if (filters.status && b.status !== filters.status) return false
+    if (filters.eventType && b.event_type !== filters.eventType) return false
+    if (filters.service && !(b.services ?? ['catering']).includes(filters.service)) return false
+    if (filters.packageTier && b.package_tier !== filters.packageTier) return false
+    if (filters.paymentStatus === 'paid' && Number(b.balance) > 0) return false
+    if (filters.paymentStatus === 'balance' && !(Number(b.balance) > 0)) return false
+    if (filters.dateFrom && b.event_date < filters.dateFrom) return false
+    if (filters.dateTo && b.event_date > filters.dateTo) return false
+
+    if (searchTokens.length > 0) {
+      const haystack = searchIndex.get(b.id) ?? ''
+      if (!searchTokens.every((token) => haystack.includes(token))) return false
+    }
+
+    return true
+  }
+
+  const commonMatches = useMemo(
+    () => bookings.filter(passesCommonFilters),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [bookings, filters, searchTokens, searchIndex]
+  )
+
+  const todayStr = new Date().toISOString().slice(0, 10)
+  const upcomingCount = useMemo(
+    () => commonMatches.filter((b) => b.event_date >= todayStr).length,
+    [commonMatches, todayStr]
+  )
+  const pastCount = useMemo(() => commonMatches.filter((b) => b.event_date < todayStr).length, [commonMatches, todayStr])
 
   const filteredRows = useMemo(() => {
     const viewRange = getSavedViewDateRange(activeView)
-    const todayStr = new Date().toISOString().slice(0, 10)
 
-    return bookings.filter((b) => {
-      if (filters.status && b.status !== filters.status) return false
-      if (filters.eventType && b.event_type !== filters.eventType) return false
-      if (filters.service && !(b.services ?? ['catering']).includes(filters.service)) return false
-      if (filters.dateFrom && b.event_date < filters.dateFrom) return false
-      if (filters.dateTo && b.event_date > filters.dateTo) return false
-
-      if (search) {
-        const haystack = `${b.clients?.name ?? ''} ${b.booking_code ?? ''} ${b.venue ?? ''} ${b.event_motif ?? ''}`.toLowerCase()
-        if (!haystack.includes(search)) return false
-      }
-
+    return commonMatches.filter((b) => {
+      if (activeView === 'upcoming' && b.event_date < todayStr) return false
+      if (activeView === 'past' && b.event_date >= todayStr) return false
       if (activeView === 'hasBalance' && !(Number(b.balance) > 0)) return false
       if (activeView === 'noMenu' && (!hasCatering(b) || getConfirmedDishes(b).length > 0)) return false
       if (activeView === 'noCaptain' && b.captain_id) return false
-      if (activeView === 'past' && b.event_date >= todayStr) return false
       if (viewRange && (b.event_date < viewRange.start || b.event_date > viewRange.end)) return false
 
       return true
     })
-  }, [bookings, filters, search, activeView])
+  }, [commonMatches, activeView, todayStr])
 
   const sortedRows = useMemo(() => {
     const column = COLUMNS.find((c) => c.key === sort.key)
@@ -511,7 +655,7 @@ export default function BookingsList() {
             )}
             style={activeView === view.key ? { backgroundColor: '#6B1A1A' } : undefined}
           >
-            {view.label}
+            {view.key === 'upcoming' ? `${view.label} (${upcomingCount})` : view.key === 'past' ? `${view.label} (${pastCount})` : view.label}
           </button>
         ))}
       </div>
@@ -519,7 +663,7 @@ export default function BookingsList() {
       <div className="flex flex-col sm:flex-row flex-wrap gap-3 items-start sm:items-end">
         <Input
           label="Search"
-          placeholder="Client, code, venue, motif…"
+          placeholder="Client, code, phone, venue, type, date…"
           className="w-full sm:w-56"
           value={searchInput}
           onChange={(e) => setSearchInput(e.target.value)}
@@ -544,6 +688,20 @@ export default function BookingsList() {
           options={SERVICE_OPTIONS}
           value={filters.service}
           onChange={(e) => setFilters((prev) => ({ ...prev, service: e.target.value }))}
+        />
+        <Select
+          label="Package Tier"
+          placeholder="All tiers"
+          options={PACKAGE_TIER_OPTIONS}
+          value={filters.packageTier}
+          onChange={(e) => setFilters((prev) => ({ ...prev, packageTier: e.target.value }))}
+        />
+        <Select
+          label="Payment"
+          placeholder="All"
+          options={PAYMENT_STATUS_OPTIONS}
+          value={filters.paymentStatus}
+          onChange={(e) => setFilters((prev) => ({ ...prev, paymentStatus: e.target.value }))}
         />
         <Input
           type="date"
@@ -661,7 +819,7 @@ export default function BookingsList() {
                             cn('sticky left-11 z-10 bg-warm-white group-hover:bg-cream/50', isSelected && 'bg-wine/5')
                         )}
                       >
-                        {col.render(booking)}
+                        {col.render(booking, { searchTokens: rawSearchTokens })}
                       </td>
                     ))}
                     <td className="px-3 py-2.5 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
