@@ -15,7 +15,10 @@ export const BUSINESS = {
   // get printed/screenshotted and live indefinitely — e.g. the permanent
   // home-base attendance QR. Generating one from a preview-deploy domain
   // by accident would silently break a physically-posted poster forever.
-  siteUrl: 'https://www.savorandstylecatering.com',
+  // Old QR codes already printed with the previous savorandstylecatering.com
+  // domain keep working too — vercel.json redirects that host (and
+  // savor-and-style-portal.vercel.app) here, path preserved.
+  siteUrl: 'https://estrella-catering-services.vercel.app',
 }
 
 export const EVENT_TYPES = [

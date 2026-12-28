@@ -3,7 +3,19 @@
     {
       "source": "/((?!api/).*)",
       "has": [{ "type": "host", "value": "savor-and-style-portal.vercel.app" }],
-      "destination": "https://www.savorandstylecatering.com/$1",
+      "destination": "https://estrella-catering-services.vercel.app/$1",
+      "permanent": true
+    },
+    {
+      "source": "/((?!api/).*)",
+      "has": [{ "type": "host", "value": "savorandstylecatering.com" }],
+      "destination": "https://estrella-catering-services.vercel.app/$1",
+      "permanent": true
+    },
+    {
+      "source": "/((?!api/).*)",
+      "has": [{ "type": "host", "value": "www.savorandstylecatering.com" }],
+      "destination": "https://estrella-catering-services.vercel.app/$1",
       "permanent": true
     }
   ],
