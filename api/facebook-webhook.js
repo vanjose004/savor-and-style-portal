@@ -8,7 +8,7 @@ const MAX_HISTORY_MESSAGES = 20
 const FALLBACK_REPLY = 'Sorry, medyo nagka-problema. Paki-message ulit o hintayin na lang namin ma-reply personally.'
 
 const DEFAULT_GREETING =
-  'Kumusta! 👋 Ako si Stella, ang virtual assistant ng Savor and Style Catering Services. Tanong lang tungkol sa packages, pricing, soft reserve, o kahit ano about sa amin!'
+  'Kumusta! 👋 Ako si Stella, ang virtual assistant ng Estrella Catering Services. Tanong lang tungkol sa packages, pricing, soft reserve, o kahit ano about sa amin!'
 
 async function loadSettings() {
   const { data, error } = await getSupabaseAdmin()

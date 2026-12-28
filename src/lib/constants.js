@@ -1,13 +1,14 @@
 import { formatCurrency } from './utils'
 
 export const BUSINESS = {
-  name: 'Savor and Style Catering Services',
+  name: 'Estrella Catering Services',
   legalName: 'V&A Estrella Catering Services',
   address: '1185 Tabing Ilog, Sta. Clara, Santa Maria, Bulacan',
   displayLocation: 'Sta. Maria, Bulacan | Serving Metro Manila & Nearby Areas',
   phone: '0948-599-2866',
   phoneTel: 'tel:+639485992866',
-  facebook: 'Savor and Style Catering Services',
+  email: 'estrellacateringservices04@gmail.com',
+  facebook: 'Estrella Catering Services',
   facebookUrl: 'https://www.facebook.com/EstrellasCateringServices/',
   messengerUrl: 'https://m.me/EstrellasCateringServices',
   // Hardcoded (not window.location.origin) specifically for QR codes that
@@ -219,7 +220,7 @@ export const PORTAL_PROGRAM_RESPONSIBLE = ['client', 'host', 'savor_team', 'coor
 export const PORTAL_PROGRAM_RESPONSIBLE_LABELS = {
   client: 'Client',
   host: 'Host/Emcee',
-  savor_team: 'Savor & Style Team',
+  savor_team: 'Estrella Team',
   coordinator: 'Coordinator',
 }
 
@@ -371,11 +372,13 @@ export function formatFreebie(freebie) {
   return `${name} (${quantity} ${unit}${quantity === 1 ? '' : 's'})`
 }
 
-// A booking's package tier — used by the Bookings list filter and (on the
-// main branch, pending separately) the printed Booking Form & Contract.
-// Deliberately separate from the unrelated "Package 1".."Package 4"
-// admin-quoting labels in menu_package.
-export const PACKAGE_TIERS = ['Bronze', 'Silver', 'Gold', 'Custom']
+// A booking's package tier — used by the Bookings list filter and the
+// printed Booking Form & Contract. Deliberately separate from the unrelated
+// "Package 1".."Package 4" admin-quoting labels in menu_package.
+// Note: the `bookings_package_tier_check` DB constraint additionally allows
+// the legacy 'Custom' value (see migration 20260101000049_package_tier_starter.sql)
+// so old rows stay valid — it is just no longer offered as a choice here.
+export const PACKAGE_TIERS = ['Starter', 'Bronze', 'Silver', 'Gold']
 
 export const RESERVATION_FEE = 5000
 export const CREDIT_CARD_FEE_RATE = 0.035
@@ -400,6 +403,16 @@ export const MENU_PACKAGE_PRICES = {
   'Package 2': 40000,
   'Package 3': 45000,
   'Package 4': 50000,
+}
+
+// Display-only relabeling of the MENU_PACKAGE_PRICES keys above — the stored
+// `menu_package` value and its DB check constraint stay as "Package 1".."Package 4";
+// this map only changes what an admin sees on screen.
+export const MENU_PACKAGE_DISPLAY_LABELS = {
+  'Package 1': 'Starter',
+  'Package 2': 'Bronze',
+  'Package 3': 'Silver',
+  'Package 4': 'Gold',
 }
 
 // Shown wherever lechon_chopping is true — on the booking detail page and in

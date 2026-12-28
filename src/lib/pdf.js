@@ -3,7 +3,7 @@ import autoTable from 'jspdf-autotable'
 import html2canvas from 'html2canvas'
 import { BUSINESS, PAYMENT_TYPE_LABELS, STAFF_ROLE_LABELS, CREDIT_CARD_FEE_RATE } from './constants'
 import { formatDate, formatDateTime } from './utils'
-import { CATERING_BUNDLED_DISHES, CATERING_INCLUSIONS } from './customPackage'
+import { CATERING_BUNDLED_DISHES, CATERING_INCLUSIONS, COORDINATION_FEE_LABEL } from './customPackage'
 
 const PAGE_WIDTH = 210
 const PAGE_HEIGHT = 297
@@ -12,11 +12,11 @@ const CONTENT_WIDTH = PAGE_WIDTH - MARGIN * 2
 const LINE_HEIGHT = 5
 
 // Brand palette (from src/index.css), as jsPDF RGB triples.
-const COLOR_WINE = [114, 47, 55]
-const COLOR_CREAM = [245, 240, 220]
+const COLOR_WINE = [90, 10, 18]
+const COLOR_CREAM = [251, 243, 228]
 const COLOR_WARM_WHITE = [253, 250, 244]
-const COLOR_WINE_MUTED = [222, 200, 197]
-const COLOR_GOLD = [201, 168, 76]
+const COLOR_WINE_MUTED = [214, 194, 196]
+const COLOR_GOLD = [228, 196, 120]
 const COLOR_TEXT_DARK = [26, 26, 26]
 const COLOR_TEXT_MUTED = [107, 107, 107]
 const COLOR_SUCCESS = [45, 106, 79]
@@ -637,7 +637,7 @@ export async function buildCustomPackagePDF({
   doc.setFont('helvetica', 'bold')
   doc.setFontSize(10)
   doc.setTextColor(...COLOR_WINE)
-  doc.text('Savor & Style All-In Coordination Fee', MARGIN, y)
+  doc.text(COORDINATION_FEE_LABEL, MARGIN, y)
   doc.setTextColor(...COLOR_SUCCESS)
   doc.text('Included', PAGE_WIDTH - MARGIN, y, { align: 'right' })
 
@@ -688,25 +688,25 @@ export async function buildCustomPackagePDF({
   doc.text(`${BUSINESS.name}  •  ${BUSINESS.facebookUrl}`, PAGE_WIDTH / 2, y, { align: 'center' })
 
   const today = new Date().toISOString().slice(0, 10)
-  return { doc, filename: `SavorAndStyle_Package_Summary_${today}.pdf` }
+  return { doc, filename: `EstrellaCatering_Package_Summary_${today}.pdf` }
 }
 
-// Unlike the hand-drawn PDFs above, BookingDocument.jsx is a full HTML/CSS
-// document (contract terms, tables, checkboxes, the Statement of Account) —
-// re-implementing that with jsPDF's primitive drawing calls would just be a
-// second copy that drifts from the real one. Instead, rasterize each of its
-// already-Letter-sized `.pg` page divs (816x1056px = 8.5x11in @ 96dpi) with
-// html2canvas and lay each one down as its own page — same look as the
-// printed/on-screen version, as a real downloadable file. `containerEl` is
-// expected to come from PdfCapturePortal, which has already waited for
-// fonts/paint before calling back.
+// Unlike the hand-drawn PDFs above, BookingDocument.jsx / MenuListDocument.jsx
+// are full HTML/CSS documents (contract terms, tables, checkboxes, the
+// Statement of Account) — re-implementing that with jsPDF's primitive
+// drawing calls would just be a second copy that drifts from the real one.
+// Instead, rasterize each of its already-A4-sized `.pg` page divs (210mm x
+// 297mm) with html2canvas and lay each one down as its own page — same look
+// as the printed/on-screen version, as a real downloadable file.
+// `containerEl` is expected to come from PdfCapturePortal, which has already
+// waited for fonts/paint before calling back.
 export async function generateBookingDocumentPDF(containerEl) {
   const pages = containerEl.querySelectorAll('.pg')
   if (pages.length === 0) {
     throw new Error('Nothing to export — the document has no pages.')
   }
 
-  const doc = new jsPDF({ unit: 'in', format: 'letter', compress: true })
+  const doc = new jsPDF({ unit: 'mm', format: 'a4', compress: true })
 
   for (let i = 0; i < pages.length; i++) {
     const canvas = await html2canvas(pages[i], { scale: 2, backgroundColor: '#ffffff', useCORS: true })
@@ -716,7 +716,7 @@ export async function generateBookingDocumentPDF(containerEl) {
     // negligible at quality 0.92 and 2x scale; the size drop is enormous.
     const imageData = canvas.toDataURL('image/jpeg', 0.92)
     if (i > 0) doc.addPage()
-    doc.addImage(imageData, 'JPEG', 0, 0, 8.5, 11)
+    doc.addImage(imageData, 'JPEG', 0, 0, 210, 297)
   }
 
   return doc

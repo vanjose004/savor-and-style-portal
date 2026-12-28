@@ -26,7 +26,7 @@ export function isSeasonActive() {
 }
 
 export const SEASON_GREETINGS = {
-  adminBanner: 'Maligayang Pasko, Savor and Style team! Busy season ahead, so check the Team tab for conflicts.',
+  adminBanner: 'Maligayang Pasko, Estrella Catering team! Busy season ahead, so check the Team tab for conflicts.',
   clientFooter: 'Maligayang Pasko at Manigong Bagong Taon!',
   clientPill: 'Maligayang Pasko',
 }

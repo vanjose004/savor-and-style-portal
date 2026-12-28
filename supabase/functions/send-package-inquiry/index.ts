@@ -14,7 +14,7 @@
 // Resend secrets as send-booking-confirmation:
 //   RESEND_API_KEY    - from resend.com
 //   RESEND_FROM_EMAIL - a sender address on a domain verified in Resend,
-//                       e.g. "Savor and Style Catering <bookings@yourdomain.com>"
+//                       e.g. "Estrella Catering Services <bookings@yourdomain.com>"
 
 const INQUIRY_RECIPIENT = 'vanjose004@gmail.com'
 
@@ -103,10 +103,10 @@ Deno.serve(async (req) => {
 
   const html = `
     <div style="font-family: sans-serif; max-width: 520px; margin: 0 auto; color: #1a1a1a;">
-      <h2 style="color:#722F37;">New Wedding Package Inquiry</h2>
+      <h2 style="color:#5a0a12;">New Wedding Package Inquiry</h2>
       <p><strong>${escapeHtml(name)}</strong> just built a custom package on the website.</p>
 
-      <h3 style="color:#722F37; margin-top:20px;">Client Details</h3>
+      <h3 style="color:#5a0a12; margin-top:20px;">Client Details</h3>
       <table style="width:100%; border-collapse:collapse;">
         <tr><td style="padding:4px 0;"><strong>Name:</strong></td><td>${escapeHtml(name)}</td></tr>
         <tr><td style="padding:4px 0;"><strong>Contact Number:</strong></td><td>${escapeHtml(contact_number)}</td></tr>
@@ -115,15 +115,15 @@ Deno.serve(async (req) => {
       </table>
       ${message ? `<p style="margin-top:12px;"><strong>Message:</strong><br>${escapeHtml(message)}</p>` : ''}
 
-      <h3 style="color:#722F37; margin-top:20px;">Selected Package</h3>
+      <h3 style="color:#5a0a12; margin-top:20px;">Selected Package</h3>
       <p>${cateringRow}</p>
 
-      <h3 style="color:#722F37; margin-top:20px;">Suppliers</h3>
+      <h3 style="color:#5a0a12; margin-top:20px;">Suppliers</h3>
       <ul>${supplierRows}</ul>
 
       <table style="width:100%; border-collapse:collapse; margin-top:12px;">
-        <tr><td style="padding:4px 0;">Savor & Style All-In Coordination Fee</td><td style="text-align:right;">${formatPhp(coordination_fee)}</td></tr>
-        <tr><td style="padding:8px 0; font-weight:bold; font-size:16px; border-top:1px solid #ddd;">Grand Total</td><td style="padding:8px 0; text-align:right; font-weight:bold; font-size:16px; border-top:1px solid #ddd; color:#722F37;">${formatPhp(grand_total)}</td></tr>
+        <tr><td style="padding:4px 0;">Estrella All-In Coordination Fee</td><td style="text-align:right;">${formatPhp(coordination_fee)}</td></tr>
+        <tr><td style="padding:8px 0; font-weight:bold; font-size:16px; border-top:1px solid #ddd;">Grand Total</td><td style="padding:8px 0; text-align:right; font-weight:bold; font-size:16px; border-top:1px solid #ddd; color:#5a0a12;">${formatPhp(grand_total)}</td></tr>
       </table>
     </div>
   `

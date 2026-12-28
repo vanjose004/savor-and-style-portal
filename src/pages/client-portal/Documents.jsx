@@ -129,7 +129,7 @@ export default function Documents() {
                   <div className="min-w-0">
                     <p className="text-sm font-medium text-text-dark truncate">{doc.title}</p>
                     <p className="text-xs text-text-muted">
-                      {doc.source === 'admin' ? 'From Savor & Style' : 'Uploaded by you'} · {formatDateTime(doc.created_at)}
+                      {doc.source === 'admin' ? 'From Estrella Catering' : 'Uploaded by you'} · {formatDateTime(doc.created_at)}
                     </p>
                   </div>
                 </div>

@@ -11,7 +11,7 @@
 // Secrets required (supabase secrets set NAME=value):
 //   RESEND_API_KEY    - from resend.com
 //   RESEND_FROM_EMAIL - a sender address on a domain verified in Resend,
-//                       e.g. "Savor and Style Catering <bookings@yourdomain.com>"
+//                       e.g. "Estrella Catering Services <bookings@yourdomain.com>"
 //   SITE_URL          - e.g. https://your-portal-domain.com (no trailing slash)
 // (SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY are auto-provided to every Edge
 // Function — no manual secret setup needed for those.)
@@ -109,7 +109,7 @@ Deno.serve(async (req) => {
 
     const html = `
       <div style="font-family: sans-serif; max-width: 480px; margin: 0 auto; color: #1a1a1a;">
-        <h2 style="color:#722F37;">Thank you for your booking request!</h2>
+        <h2 style="color:#5a0a12;">Thank you for your booking request!</h2>
         <p>Hi ${clientName},</p>
         <p>We've received your booking request. Here are your details:</p>
         <table style="width:100%; border-collapse:collapse; margin: 12px 0;">
@@ -120,7 +120,7 @@ Deno.serve(async (req) => {
         </table>
         <p>Our team will review your request and reach out to confirm the details and next steps.</p>
         <p>
-          <a href="${portalLink}" style="display:inline-block; background:#722F37; color:#fff; padding:10px 20px; border-radius:6px; text-decoration:none;">
+          <a href="${portalLink}" style="display:inline-block; background:#5a0a12; color:#fff; padding:10px 20px; border-radius:6px; text-decoration:none;">
             View My Booking
           </a>
         </p>

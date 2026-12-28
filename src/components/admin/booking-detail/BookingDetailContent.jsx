@@ -11,7 +11,7 @@ import Field from '../../ui/Field'
 import Modal from '../../ui/Modal'
 import BookingForm from '../BookingForm'
 import { cn, formatDate, formatTime, formatCurrency } from '../../../lib/utils'
-import { LECHON_NOTE, KIDS_EVENT_TYPES, BOOKING_STATUSES, SERVICE_TYPE_LABELS } from '../../../lib/constants'
+import { LECHON_NOTE, KIDS_EVENT_TYPES, BOOKING_STATUSES, SERVICE_TYPE_LABELS, MENU_PACKAGE_DISPLAY_LABELS } from '../../../lib/constants'
 import { calculateBookingQuote, splitBookingFormValues, syncKidsMenuItems } from '../../../lib/bookings'
 import MenuSection from './MenuSection'
 import FreebiesSection from './FreebiesSection'
@@ -251,7 +251,12 @@ const BookingDetailContent = forwardRef(function BookingDetailContent(
             value={(booking.services ?? ['catering']).map((s) => SERVICE_TYPE_LABELS[s] ?? s).join(', ')}
           />
           <Field label="Package Tier" value={booking.package_tier || '—'} />
-          {booking.menu_package && <Field label="Menu Package (quoting)" value={booking.menu_package} />}
+          {booking.menu_package && (
+            <Field
+              label="Menu Package (quoting)"
+              value={MENU_PACKAGE_DISPLAY_LABELS[booking.menu_package] ?? booking.menu_package}
+            />
+          )}
           <Field label="Client Has Lechon" value={booking.lechon_chopping ? 'Yes' : 'No'} />
           {KIDS_EVENT_TYPES.includes(booking.event_type) && (
             <>
@@ -270,7 +275,7 @@ const BookingDetailContent = forwardRef(function BookingDetailContent(
             <p className="text-text-muted text-sm mb-1">Price Breakdown (estimate)</p>
             <dl className="text-sm text-text-dark space-y-0.5">
               <div className="flex justify-between">
-                <dt>{booking.menu_package}</dt>
+                <dt>{MENU_PACKAGE_DISPLAY_LABELS[booking.menu_package] ?? booking.menu_package}</dt>
                 <dd>{formatCurrency(quote.packagePrice)}</dd>
               </div>
               {quote.lechonFee > 0 && (

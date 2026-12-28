@@ -15,7 +15,7 @@ export default function Hero() {
       <div className="absolute inset-0">
         <img
           src="/hero.jpg"
-          alt="Savor and Style catering setup"
+          alt={`${BUSINESS.name} catering setup`}
           className="w-full h-full object-cover"
         />
         <div className="absolute inset-0 bg-gradient-to-b from-wine-dark/80 via-wine/60 to-wine-dark/90" />

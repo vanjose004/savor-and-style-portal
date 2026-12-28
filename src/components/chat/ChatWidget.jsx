@@ -5,7 +5,7 @@ import { BUSINESS } from '../../lib/constants'
 import { cn } from '../../lib/utils'
 
 const STORAGE_KEY = 'ss-chat-history'
-const MAROON = '#6B1A1A'
+const MAROON = '#5a0a12'
 const GOLD = '#B8962E'
 
 const DEFAULT_SETTINGS = {
@@ -127,7 +127,7 @@ export default function ChatWidget() {
             <span className="w-2.5 h-2.5 rounded-full bg-green-400 shrink-0" />
             <div className="min-w-0">
               <p className="font-heading font-semibold text-sm text-white truncate">
-                {settings.botName} · Savor and Style
+                {settings.botName} · {BUSINESS.name}
               </p>
               <p className="text-xs text-white/70">Usually replies instantly</p>
             </div>

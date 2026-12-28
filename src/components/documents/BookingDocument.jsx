@@ -1,4 +1,4 @@
-import { BUSINESS } from '../../lib/constants'
+import { BUSINESS, PACKAGE_TIERS } from '../../lib/constants'
 import { formatDate, formatTime } from '../../lib/utils'
 import { getPaymentMilestones, getRemainingBalanceDisplay } from '../../lib/payments'
 import { nowInManila } from '../../config/season'
@@ -11,16 +11,16 @@ import { nowInManila } from '../../config/season'
 // .sns-doc so this stylesheet can never leak onto (or be affected by) any
 // other page; it's injected as a <style> tag that only exists in the DOM
 // while this component is mounted (see PrintPortal).
-const DOCUMENT_STYLES = `
+export const DOCUMENT_STYLES = `
 @font-face{font-family:'Cormorant Garamond';font-style:normal;font-weight:600;src:url('/fonts/contract/CormorantGaramond-600.woff2') format('woff2');font-display:swap}
 @font-face{font-family:'Cormorant Garamond';font-style:normal;font-weight:700;src:url('/fonts/contract/CormorantGaramond-700.woff2') format('woff2');font-display:swap}
 @font-face{font-family:'Montserrat';font-style:normal;font-weight:400;src:url('/fonts/contract/Montserrat-400.woff2') format('woff2');font-display:swap}
 @font-face{font-family:'Montserrat';font-style:normal;font-weight:600;src:url('/fonts/contract/Montserrat-600.woff2') format('woff2');font-display:swap}
 @font-face{font-family:'Montserrat';font-style:normal;font-weight:700;src:url('/fonts/contract/Montserrat-700.woff2') format('woff2');font-display:swap}
-@page{size:letter;margin:0}
+@page{size:A4;margin:0}
 .sns-doc{background:#fff}
-.sns-doc .pg{width:816px;height:1056px;box-sizing:border-box;background:#FFFFFF;font-family:Montserrat,sans-serif;color:#1F1A17;position:relative;overflow:hidden;display:flex;flex-direction:column;page-break-after:always}
-.sns-doc .pg.pg-flow{height:auto;min-height:1056px;overflow:visible}
+.sns-doc .pg{width:210mm;height:297mm;box-sizing:border-box;padding:5mm 0;background:#FFFFFF;font-family:Montserrat,sans-serif;color:#1F1A17;position:relative;overflow:hidden;display:flex;flex-direction:column;page-break-after:always}
+.sns-doc .pg.pg-flow{height:auto;min-height:297mm;overflow:visible}
 .sns-doc .tb tr{page-break-inside:avoid}
 .sns-doc .bd{padding:0 44px;display:flex;flex-direction:column;gap:12px;flex:1}
 .sns-doc .sh{display:flex;align-items:center;gap:10px;background:#B3121A;color:#fff;height:26px;padding:0 12px;font-weight:600;font-size:12px;letter-spacing:.16em;text-transform:uppercase;border-bottom:2px solid #C9A24F}
@@ -49,102 +49,6 @@ const DOCUMENT_STYLES = `
 }
 `
 
-const MENU_LIST = [
-  {
-    name: 'Pork Dishes',
-    dishes: [
-      'Pork Hamonado',
-      'Pork Asado',
-      'Creamy Menudo in Butter',
-      'Filipino Menudo',
-      'Hickory Pork',
-      'Crispy Pork Kare-Kare',
-      'Kapampangan Asadong Matua',
-    ],
-  },
-  {
-    name: 'Chicken Dishes',
-    dishes: [
-      'Chicken Alexander',
-      'Creamy Chicken with Pineapples',
-      'Chicken Pastel',
-      'Chinese Style Roasted Chicken',
-      'Chicken Afritada',
-      'Chicken Buffalo',
-      'Chicken Rosemary',
-      'Chicken BBQ',
-    ],
-  },
-  {
-    name: 'Beef Dishes',
-    dishes: [
-      'Beef Broccoli',
-      'Beef Caldereta',
-      'Creamy Beef in Mushroom',
-      'Beef Salpicao',
-      'Beef Kare-Kare',
-      'Beef Pares (Chinese Spice)',
-    ],
-  },
-  {
-    name: 'Pasta and Noodles',
-    dishes: [
-      'Filipino Spaghetti',
-      'Italian Spaghetti (a bit sour)',
-      'Carbonara',
-      'Tuna Carbonara',
-      'Chicken Alfredo',
-      'Pancit Grande (any pancit by request)',
-      'Pesto Pasta',
-      'Charlie Chan Pasta',
-    ],
-  },
-  {
-    name: 'Vegetable Dishes',
-    dishes: [
-      'Mixed Veggies',
-      'Chopsuey (Creamy or Original)',
-      'Caesar Salad',
-      'Lumpiang Gulay',
-      'Stir-Fry Mongolian Vegetables',
-      'Tofu with Beans in Oyster Sauce',
-    ],
-  },
-  {
-    name: 'Fish and Seafood',
-    dishes: [
-      'Fish Fillet in White Sauce',
-      'Fish Fillet in Sweet and Sour Sauce',
-      'Fish Fillet in Sweet Lemon Sauce',
-      'Fish Fillet in Thousand Island Sauce',
-      'Fish Fillet and Tofu in Oyster Sauce',
-      'Mixed Seafood in Butter and Garlic',
-    ],
-  },
-  {
-    name: 'Juice and Drinks',
-    dishes: ['Blue Lemonade', 'Red Tea', 'Lemon Iced Tea', 'Cucumber Lemonade', 'Black Gulaman'],
-  },
-  {
-    name: 'Desserts',
-    dishes: [
-      'Panna Cotta',
-      'Buko Pandan',
-      'Mango Tapioca',
-      'Coffee Jelly',
-      'Fruit Salad',
-      'Ube Jelly Tapioca',
-      'Strawberry Jelly Tapioca',
-      'Choco Jelly Tapioca',
-    ],
-  },
-]
-
-// Ticked from booking.package_tier — a dedicated field (set via
-// PackageTierCard in the admin drawer), separate from booking.menu_package
-// ("Package 1".."Package 4", the unrelated admin-quoting label).
-const PACKAGE_TIERS = ['Bronze', 'Silver', 'Gold', 'Custom']
-
 // Admin queries return `booking.clients.{name,phone,address}`, while the
 // client-portal RPC returns flat `booking.client_*` fields — same
 // normalization used by the old src/lib/pdf.js generators.
@@ -167,7 +71,7 @@ function hasCatering(booking) {
   return (booking.services ?? ['catering']).includes('catering')
 }
 
-function normalize(text) {
+export function normalize(text) {
   return (text ?? '').trim().toLowerCase()
 }
 
@@ -177,7 +81,7 @@ function formatPeso(amount) {
   return `₱${value.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 }
 
-function Check({ checked }) {
+export function Check({ checked }) {
   return <span className="bx">{checked ? <span className="chk">✓</span> : null}</span>
 }
 
@@ -315,12 +219,12 @@ function PageFooter({ page }) {
       <span>
         {BUSINESS.name} &middot; {BUSINESS.address} &middot; {BUSINESS.phone}
       </span>
-      <span style={{ whiteSpace: 'nowrap' }}>Page {page} of 6 &nbsp;&middot;&nbsp; Client initials: ______</span>
+      <span style={{ whiteSpace: 'nowrap' }}>Page {page} of 5 &nbsp;&middot;&nbsp; Client initials: ______</span>
     </div>
   )
 }
 
-function Watermark({ show }) {
+export function Watermark({ show }) {
   if (!show) return null
   return (
     <div className="wm">
@@ -329,7 +233,7 @@ function Watermark({ show }) {
   )
 }
 
-function PlainHeader({ title, subtitle }) {
+export function PlainHeader({ title, subtitle }) {
   return (
     <div
       style={{
@@ -346,7 +250,7 @@ function PlainHeader({ title, subtitle }) {
     >
       <img
         src="/documents/logo-red.png"
-        alt="Savor and Style Catering logo"
+        alt="Estrella Catering Services logo"
         style={{ width: 64, height: 64, objectFit: 'contain' }}
       />
       <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
@@ -382,9 +286,6 @@ function PlainHeader({ title, subtitle }) {
 export default function BookingDocument({ booking, menuItems = [], payments = [], watermark = false }) {
   const client = getClientInfo(booking)
   const catering = hasCatering(booking)
-  const confirmedDishNames = new Set(
-    menuItems.filter((item) => item.status === 'confirmed').map((item) => normalize(item.dish_name))
-  )
   const freebies = booking.freebies ?? []
   const hasCakeTable = freebies.some((f) => normalize(f.name) === 'cake table')
   const hasBackdropFreebie = freebies.some((f) => normalize(f.name).includes('backdrop'))
@@ -413,7 +314,7 @@ export default function BookingDocument({ booking, menuItems = [], payments = []
         >
           <img
             src="/documents/logo-red.png"
-            alt="Savor and Style Catering logo"
+            alt="Estrella Catering Services logo"
             style={{ width: 76, height: 76, objectFit: 'contain' }}
           />
           <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
@@ -439,7 +340,7 @@ export default function BookingDocument({ booking, menuItems = [], payments = []
                 fontWeight: 600,
               }}
             >
-              Savor and Style Catering Services &middot; Formerly Estrella&rsquo;s Catering Services
+              Estrella Catering Services
             </div>
           </div>
           <div style={{ marginLeft: 'auto', display: 'flex', flexDirection: 'column', gap: 2, width: 170 }}>
@@ -502,7 +403,7 @@ export default function BookingDocument({ booking, menuItems = [], payments = []
             </div>
             <div className="g" style={{ gridTemplateColumns: 'repeat(3,minmax(0,1fr))', paddingTop: 0 }}>
               <Field label="Price per Head (₱)" value="" />
-              <Field label="Menu choices: tick dishes on the Menu List (Page 2)" value="" span={2} />
+              <Field label="Menu choices: tick dishes on the Menu List (separate sheet)" value="" span={2} />
             </div>
           </div>
 
@@ -608,44 +509,13 @@ export default function BookingDocument({ booking, menuItems = [], payments = []
         <PageFooter page={1} />
       </div>
 
-      {/* Page 2 — Menu List */}
-      <div className="pg">
-        <Watermark show={watermark} />
-        <PlainHeader title="MENU LIST" subtitle="Tick your choices &middot; Final menu confirmed 2&ndash;3 days before your event" />
-        <div className="bd" style={{ paddingTop: 14, gap: 14 }}>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2,minmax(0,1fr))', gap: '12px 28px' }}>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              {MENU_LIST.slice(0, 3).map((group) => (
-                <MenuGroup key={group.name} group={group} confirmedDishNames={confirmedDishNames} />
-              ))}
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              {MENU_LIST.slice(3, 6).map((group) => (
-                <MenuGroup key={group.name} group={group} confirmedDishNames={confirmedDishNames} />
-              ))}
-            </div>
-          </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2,minmax(0,1fr))', gap: '12px 28px' }}>
-            {MENU_LIST.slice(6, 8).map((group) => (
-              <MenuGroup key={group.name} group={group} confirmedDishNames={confirmedDishNames} />
-            ))}
-          </div>
-          <div className="co" style={{ marginTop: 'auto' }}>
-            <b>Good to know:</b> Steamed rice, water and ice are included. Menu availability depends on market
-            supply, and late changes are subject to availability. Special dish in mind? Write it here:
-            ______________________________________
-          </div>
-        </div>
-        <PageFooter page={2} />
-      </div>
-
-      {/* Page 3 — Terms and Conditions, Part 1 */}
+      {/* Page 2 — Terms and Conditions, Part 1 */}
       <div className="pg">
         <Watermark show={watermark} />
         <PlainHeader title="TERMS AND CONDITIONS" subtitle="Catering Service Contract and Agreement &middot; Part 1 of 3" />
         <div className="bd" style={{ paddingTop: 14, gap: 14 }}>
           <p style={{ margin: 0, fontSize: 12.5, lineHeight: 1.5 }}>
-            This Agreement is between <b>Savor and Style Catering Services</b> (the &ldquo;Caterer&rdquo;) and the
+            This Agreement is between <b>Estrella Catering Services</b> (the &ldquo;Caterer&rdquo;) and the
             Client named on the Booking Form (Page 1). Please read every term. They protect both of us and keep
             your event running smoothly.
           </p>
@@ -766,7 +636,7 @@ export default function BookingDocument({ booking, menuItems = [], payments = []
             </div>
           </div>
         </div>
-        <PageFooter page={3} />
+        <PageFooter page={2} />
       </div>
 
       {/* Page 4 — Terms and Conditions, Part 2 */}
@@ -869,7 +739,7 @@ export default function BookingDocument({ booking, menuItems = [], payments = []
             </ul>
           </div>
         </div>
-        <PageFooter page={4} />
+        <PageFooter page={3} />
       </div>
 
       {/* Page 5 — Delivery and Signatures */}
@@ -894,7 +764,7 @@ export default function BookingDocument({ booking, menuItems = [], payments = []
             </ul>
             <p style={{ margin: '6px 0 0', fontSize: 12.5, lineHeight: 1.5 }}>
               We welcome feedback from the Client directly. Complaints or remarks from guests (third parties) are
-              not grounds to withhold payment, to dispute the contract, or to make claims against Savor and Style
+              not grounds to withhold payment, to dispute the contract, or to make claims against Estrella
               Catering Services.
             </p>
           </div>
@@ -957,7 +827,7 @@ export default function BookingDocument({ booking, menuItems = [], payments = []
             <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
               <div style={{ height: 56, borderBottom: '1.5px solid #1F1A17' }} />
               <span className="l">Authorized representative</span>
-              <span style={{ fontSize: 12, color: '#4a3f38' }}>Savor and Style Catering Services</span>
+              <span style={{ fontSize: 12, color: '#4a3f38' }}>Estrella Catering Services</span>
               <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', marginTop: 6 }}>
                 <span className="l">Printed name</span>
                 <div className="v" style={{ flex: 1 }} />
@@ -980,7 +850,7 @@ export default function BookingDocument({ booking, menuItems = [], payments = []
             </div>
           </div>
         </div>
-        <PageFooter page={5} />
+        <PageFooter page={4} />
       </div>
 
       {/* Page 6 — Statement of Account (own page since its itemized list can grow with payment count) */}
@@ -990,22 +860,8 @@ export default function BookingDocument({ booking, menuItems = [], payments = []
         <div className="bd" style={{ paddingTop: 14, gap: 14 }}>
           <PaymentScheduleAndHistory milestones={milestones} />
         </div>
-        <PageFooter page={6} />
+        <PageFooter page={5} />
       </div>
-    </div>
-  )
-}
-
-function MenuGroup({ group, confirmedDishNames }) {
-  return (
-    <div>
-      <div className="ct">{group.name}</div>
-      {group.dishes.map((dish) => (
-        <div className="cb" key={dish} style={{ padding: '2px 0', fontSize: 12.5 }}>
-          <Check checked={confirmedDishNames.has(normalize(dish))} />
-          <span>{dish}</span>
-        </div>
-      ))}
     </div>
   )
 }

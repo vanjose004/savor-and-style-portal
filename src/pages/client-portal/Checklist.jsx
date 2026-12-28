@@ -154,7 +154,7 @@ export default function Checklist() {
                     </p>
                     <div className="flex items-center gap-2 mt-1 flex-wrap">
                       {task.category && <Badge color="gold">{task.category}</Badge>}
-                      {isTeam && <Badge color="wine">Savor & Style Team</Badge>}
+                      {isTeam && <Badge color="wine">Estrella Team</Badge>}
                       {task.due_date && (
                         <span className={cn('text-xs text-text-muted', isOverdue && 'text-danger font-medium')}>
                           {isOverdue ? 'Do ASAP · ' : 'Due '}

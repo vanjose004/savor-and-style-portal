@@ -4,6 +4,7 @@ import { useToast } from '../../hooks/useToast'
 import { generateBookingDocumentPDF } from '../../lib/pdf'
 import { isInAppBrowser, copyTextToClipboard } from '../../lib/inAppBrowser'
 import BookingDocument from '../documents/BookingDocument'
+import MenuListDocument from '../documents/MenuListDocument'
 import PrintPortal from '../documents/PrintPortal'
 import PdfCapturePortal from '../documents/PdfCapturePortal'
 
@@ -18,9 +19,12 @@ export default function ContractDownloadButtons({ booking, menuItems, payments, 
   const { showToast } = useToast()
   const [preparing, setPreparing] = useState(false)
   const [capturing, setCapturing] = useState(false)
+  const [preparingMenu, setPreparingMenu] = useState(false)
+  const [capturingMenu, setCapturingMenu] = useState(false)
   const [showInAppNotice, setShowInAppNotice] = useState(false)
   const [linkCopied, setLinkCopied] = useState(false)
   const [showPrint, setShowPrint] = useState(false)
+  const [showPrintMenu, setShowPrintMenu] = useState(false)
 
   const handleDownloadClick = () => {
     if (isInAppBrowser()) {
@@ -32,31 +36,57 @@ export default function ContractDownloadButtons({ booking, menuItems, payments, 
     setCapturing(true)
   }
 
+  const handleDownloadMenuClick = () => {
+    if (isInAppBrowser()) {
+      setShowInAppNotice(true)
+      return
+    }
+    setShowInAppNotice(false)
+    setPreparingMenu(true)
+    setCapturingMenu(true)
+  }
+
+  const sharePdf = async (doc, filename) => {
+    let shared = false
+    try {
+      const blob = doc.output('blob')
+      const file = new File([blob], filename, { type: 'application/pdf' })
+      if (navigator.canShare?.({ files: [file] })) {
+        await navigator.share({ files: [file], title: filename })
+        shared = true
+      }
+    } catch (shareErr) {
+      if (shareErr?.name === 'AbortError') {
+        shared = true // client cancelled the share sheet — not a failure
+      }
+    }
+
+    if (!shared) doc.save(filename)
+  }
+
   const handleCaptureReady = async (containerEl) => {
     try {
       const doc = await generateBookingDocumentPDF(containerEl)
       const filename = `${watermark ? 'DEMO_' : ''}${booking.booking_code || 'Booking'}_Contract.pdf`
-
-      let shared = false
-      try {
-        const blob = doc.output('blob')
-        const file = new File([blob], filename, { type: 'application/pdf' })
-        if (navigator.canShare?.({ files: [file] })) {
-          await navigator.share({ files: [file], title: filename })
-          shared = true
-        }
-      } catch (shareErr) {
-        if (shareErr?.name === 'AbortError') {
-          shared = true // client cancelled the share sheet — not a failure
-        }
-      }
-
-      if (!shared) doc.save(filename)
+      await sharePdf(doc, filename)
     } catch (err) {
       showToast(err?.message || 'Hindi na-prepare ang PDF. Subukan ulit.', 'error')
     } finally {
       setPreparing(false)
       setCapturing(false)
+    }
+  }
+
+  const handleMenuCaptureReady = async (containerEl) => {
+    try {
+      const doc = await generateBookingDocumentPDF(containerEl)
+      const filename = `${watermark ? 'DEMO_' : ''}${booking.booking_code || 'Booking'}_MenuList.pdf`
+      await sharePdf(doc, filename)
+    } catch (err) {
+      showToast(err?.message || 'Hindi na-prepare ang PDF. Subukan ulit.', 'error')
+    } finally {
+      setPreparingMenu(false)
+      setCapturingMenu(false)
     }
   }
 
@@ -78,6 +108,17 @@ export default function ContractDownloadButtons({ booking, menuItems, payments, 
           {preparing ? 'Preparing…' : 'Download PDF'}
         </button>
         <button type="button" onClick={() => setShowPrint(true)} className={OUTLINE_BTN}>
+          <Printer className="w-4 h-4" />
+          Print
+        </button>
+      </div>
+
+      <div className="flex items-center gap-2">
+        <button type="button" onClick={handleDownloadMenuClick} disabled={preparingMenu} className={PRIMARY_BTN}>
+          <Download className="w-4 h-4" />
+          {preparingMenu ? 'Preparing…' : 'Download Menu List'}
+        </button>
+        <button type="button" onClick={() => setShowPrintMenu(true)} className={OUTLINE_BTN}>
           <Printer className="w-4 h-4" />
           Print
         </button>
@@ -112,6 +153,18 @@ export default function ContractDownloadButtons({ booking, menuItems, payments, 
       {showPrint && (
         <PrintPortal onDone={() => setShowPrint(false)}>
           <BookingDocument booking={booking} menuItems={menuItems} payments={payments} watermark={watermark} />
+        </PrintPortal>
+      )}
+
+      {capturingMenu && (
+        <PdfCapturePortal onReady={handleMenuCaptureReady}>
+          <MenuListDocument menuItems={menuItems} watermark={watermark} />
+        </PdfCapturePortal>
+      )}
+
+      {showPrintMenu && (
+        <PrintPortal onDone={() => setShowPrintMenu(false)}>
+          <MenuListDocument menuItems={menuItems} watermark={watermark} />
         </PrintPortal>
       )}
     </div>

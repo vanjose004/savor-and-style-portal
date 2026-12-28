@@ -33,7 +33,7 @@ export const CATERING_PAX_OPTIONS = [50, 60, 70, 80, 90, 100, 150, 200]
 
 export const BEEF_SWAP_FEE = 1500
 export const COORDINATION_FEE = 10000
-export const COORDINATION_FEE_LABEL = 'Savor & Style All-In Coordination Fee'
+export const COORDINATION_FEE_LABEL = 'Estrella All-In Coordination Fee'
 
 // Every dish in these two lists is bundled into every tier at every pax
 // count — only the named main dishes vary by tier (see CATERING_TIERS).

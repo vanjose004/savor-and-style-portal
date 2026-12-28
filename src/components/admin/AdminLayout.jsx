@@ -63,7 +63,7 @@ export default function AdminLayout() {
         <div className="hidden min-[860px]:flex border-b border-admin-line items-center gap-3 px-6 py-5">
           <Logo className="w-10 h-10 text-admin-primary shrink-0" />
           <div>
-            <h1 className="font-admin-heading text-xl font-bold leading-tight">Savor and Style</h1>
+            <h1 className="font-admin-heading text-xl font-bold leading-tight">{BUSINESS.name}</h1>
             <p className="text-xs text-admin-muted mt-1">{BUSINESS.displayLocation}</p>
           </div>
         </div>

@@ -4,6 +4,7 @@ import { MessageSquare } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useToast } from '../../hooks/useToast'
 import { cn, formatDateTime } from '../../lib/utils'
+import { BUSINESS } from '../../lib/constants'
 import Card from '../../components/ui/Card'
 import Button from '../../components/ui/Button'
 import Textarea from '../../components/ui/Textarea'
@@ -115,7 +116,7 @@ export default function MessengerBot() {
       <div>
         <h1 className="font-heading text-2xl font-bold text-wine">Messenger Bot</h1>
         <p className="text-sm text-text-muted mt-1">
-          Configure the Facebook Messenger auto-reply bot for the Savor and Style page.
+          Configure the Facebook Messenger auto-reply bot for the {BUSINESS.name} page.
         </p>
       </div>
 

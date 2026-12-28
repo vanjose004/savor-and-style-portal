@@ -10,7 +10,7 @@ import Select from '../components/ui/Select'
 import Textarea from '../components/ui/Textarea'
 import Button from '../components/ui/Button'
 import Logo from '../components/ui/Logo'
-import { BUSINESS, EVENT_TYPES, DEFAULT_INCLUSIONS, MENU_PACKAGE_PRICES } from '../lib/constants'
+import { BUSINESS, EVENT_TYPES, DEFAULT_INCLUSIONS, MENU_PACKAGE_PRICES, MENU_PACKAGE_DISPLAY_LABELS } from '../lib/constants'
 
 // Same package labels used for admin pricing (MENU_PACKAGE_PRICES) — kept
 // as one list so this form can never drift out of sync with what the
@@ -216,7 +216,7 @@ export default function BookingRequest() {
                     className="sr-only"
                     {...register('menu_package', { required: 'Please select a menu package' })}
                   />
-                  {pkg}
+                  {MENU_PACKAGE_DISPLAY_LABELS[pkg] ?? pkg}
                 </label>
               ))}
             </div>

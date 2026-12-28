@@ -1,6 +1,6 @@
 import { PlayCircle } from 'lucide-react'
 import Reveal from './Reveal'
-import { YOUTUBE_VIDEO_ID } from '../../lib/constants'
+import { BUSINESS, YOUTUBE_VIDEO_ID } from '../../lib/constants'
 
 export default function VideoSection() {
   return (
@@ -18,7 +18,7 @@ export default function VideoSection() {
               <iframe
                 className="absolute inset-0 w-full h-full"
                 src={`https://www.youtube.com/embed/${YOUTUBE_VIDEO_ID}`}
-                title="Savor and Style Catering Services"
+                title={BUSINESS.name}
                 frameBorder="0"
                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                 allowFullScreen

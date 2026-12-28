@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { MapPin, Phone } from 'lucide-react'
+import { MapPin, Phone, Mail } from 'lucide-react'
 import { BUSINESS } from '../../lib/constants'
 import Logo from '../ui/Logo'
 
@@ -18,13 +18,9 @@ export default function Footer() {
         <div>
           <div className="flex items-center gap-3">
             <Logo className="h-12 w-12" />
-            <span className="font-heading font-bold text-xl text-white">Savor and Style</span>
+            <span className="font-brand text-3xl text-white">{BUSINESS.name}</span>
           </div>
-          <p className="mt-4 text-sm leading-relaxed">
-            Savor and Style Catering Services
-            <br />
-            Formerly: Estrella's Catering Services
-          </p>
+          <p className="mt-4 text-sm leading-relaxed">{BUSINESS.name}</p>
           <p className="mt-3 text-sm italic text-gold">"We Serve, You Enjoy"</p>
         </div>
 
@@ -39,6 +35,12 @@ export default function Footer() {
               <Phone size={18} className="text-gold flex-shrink-0 mt-0.5" />
               <a href={BUSINESS.phoneTel} className="hover:text-gold transition-colors">
                 {BUSINESS.phone}
+              </a>
+            </li>
+            <li className="flex items-start gap-3">
+              <Mail size={18} className="text-gold flex-shrink-0 mt-0.5" />
+              <a href={`mailto:${BUSINESS.email}`} className="hover:text-gold transition-colors">
+                {BUSINESS.email}
               </a>
             </li>
             <li className="flex items-start gap-3">
@@ -72,7 +74,7 @@ export default function Footer() {
       </div>
 
       <div className="max-w-6xl mx-auto mt-12 pt-6 border-t border-gold/20 text-center text-xs text-cream/60">
-        <p>© 2026 Savor and Style Catering Services. All Rights Reserved.</p>
+        <p>© 2026 {BUSINESS.name}. All Rights Reserved.</p>
         <p className="mt-1">{BUSINESS.legalName}</p>
       </div>
     </footer>

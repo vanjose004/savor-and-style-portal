@@ -2,7 +2,7 @@ import { useState } from 'react'
 import Reveal from './Reveal'
 import { BUSINESS } from '../../lib/constants'
 
-const OVERLAY_LABEL = 'Savor and Style Events'
+const OVERLAY_LABEL = `${BUSINESS.name} Events`
 const FALLBACK_SRC = '/gallery-placeholder.svg'
 
 const RATIOS = ['aspect-[4/5]', 'aspect-square', 'aspect-[4/3]']

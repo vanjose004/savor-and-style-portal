@@ -217,7 +217,7 @@ export default function Reports() {
         : [['—', 'No outstanding payables', '—', '—', '—', '—']],
     })
 
-    doc.save(`savor-and-style-report-${year}-${String(month + 1).padStart(2, '0')}.pdf`)
+    doc.save(`estrella-catering-report-${year}-${String(month + 1).padStart(2, '0')}.pdf`)
   }
 
   return (

@@ -5,7 +5,7 @@ import { Plus, Trash2, Lock } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useToast } from '../../hooks/useToast'
 import { formatCurrency, getPaymentProgress } from '../../lib/utils'
-import { WEDDING_BUDGET_CATEGORIES, PORTAL_EXPENSE_STATUSES, PORTAL_EXPENSE_STATUS_LABELS } from '../../lib/constants'
+import { WEDDING_BUDGET_CATEGORIES, PORTAL_EXPENSE_STATUSES, PORTAL_EXPENSE_STATUS_LABELS, BUSINESS } from '../../lib/constants'
 import Card from '../../components/ui/Card'
 import Button from '../../components/ui/Button'
 import Input from '../../components/ui/Input'
@@ -136,7 +136,7 @@ export default function Budget() {
       value: expenses.filter((e) => e.category_id === cat.id).reduce((sum, e) => sum + Number(e.actual ?? e.estimated ?? 0), 0),
     }))
     .filter((c) => c.value > 0)
-  const chartData = [{ name: 'Savor & Style', value: Number(booking.total_amount) }, ...categoryTotals]
+  const chartData = [{ name: 'Estrella Catering', value: Number(booking.total_amount) }, ...categoryTotals]
 
   return (
     <div className="space-y-6">
@@ -189,7 +189,7 @@ export default function Budget() {
         )}
       </Card>
 
-      <Card title="Savor & Style (Locked)">
+      <Card title={`${BUSINESS.name} (Locked)`}>
         <div className="flex items-center justify-between gap-3 bg-cream rounded-lg px-3 py-2.5">
           <div className="flex items-center gap-2">
             <Lock className="w-4 h-4 text-text-muted" />

@@ -9,13 +9,16 @@ import StatusBadge from '../../ui/StatusBadge'
 import { formatDateTime } from '../../../lib/utils'
 import { CHANGE_REQUEST_TYPE_LABELS } from '../../../lib/constants'
 import BookingDocument from '../../documents/BookingDocument'
+import MenuListDocument from '../../documents/MenuListDocument'
 import PrintPortal from '../../documents/PrintPortal'
 
 export default function ContractSection({ booking, onChange }) {
   const { showToast } = useToast()
   const [saving, setSaving] = useState(false)
   const [preparing, setPreparing] = useState(false)
+  const [preparingMenu, setPreparingMenu] = useState(false)
   const [printData, setPrintData] = useState(null)
+  const [printMenuData, setPrintMenuData] = useState(null)
   const [recentChanges, setRecentChanges] = useState([])
 
   const loadRecentChanges = async () => {
@@ -67,6 +70,19 @@ export default function ContractSection({ booking, onChange }) {
     setPrintData({ menuItems: menuRes.data ?? [], payments: paymentsRes.data ?? [] })
   }
 
+  const handlePrintMenu = async () => {
+    setPreparingMenu(true)
+    const { data, error } = await supabase.from('booking_menu_items').select('*').eq('booking_id', booking.id)
+    setPreparingMenu(false)
+
+    if (error) {
+      showToast(error.message, 'error')
+      return
+    }
+
+    setPrintMenuData({ menuItems: data ?? [] })
+  }
+
   const handleMarkSigned = async () => {
     setSaving(true)
     const { error } = await supabase
@@ -88,10 +104,16 @@ export default function ContractSection({ booking, onChange }) {
     <Card
       title="Contract"
       actions={
-        <Button variant="secondary" size="sm" onClick={handlePrint} disabled={preparing}>
-          <Printer className="w-4 h-4" />
-          {preparing ? 'Preparing…' : 'Print / Download PDF'}
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button variant="secondary" size="sm" onClick={handlePrintMenu} disabled={preparingMenu}>
+            <Printer className="w-4 h-4" />
+            {preparingMenu ? 'Preparing…' : 'Print Menu List'}
+          </Button>
+          <Button variant="secondary" size="sm" onClick={handlePrint} disabled={preparing}>
+            <Printer className="w-4 h-4" />
+            {preparing ? 'Preparing…' : 'Print / Download PDF'}
+          </Button>
+        </div>
       }
     >
       <div className="flex items-center justify-between gap-4">
@@ -134,6 +156,11 @@ export default function ContractSection({ booking, onChange }) {
       {printData && (
         <PrintPortal onDone={() => setPrintData(null)}>
           <BookingDocument booking={booking} menuItems={printData.menuItems} payments={printData.payments} />
+        </PrintPortal>
+      )}
+      {printMenuData && (
+        <PrintPortal onDone={() => setPrintMenuData(null)}>
+          <MenuListDocument menuItems={printMenuData.menuItems} />
         </PrintPortal>
       )}
     </Card>

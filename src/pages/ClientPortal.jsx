@@ -111,7 +111,7 @@ export default function ClientPortal() {
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2">
               <span className="w-8 h-8 rounded-full bg-white/15 flex items-center justify-center text-xs font-bold tracking-wide">
-                S&amp;S
+                EC
               </span>
               <span className="font-heading font-semibold text-sm text-white/90">{BUSINESS.name}</span>
             </div>

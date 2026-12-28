@@ -1,12 +1,12 @@
 @import "tailwindcss";
 
 @theme {
-  /* Brand colors — Savor and Style Catering Services */
-  --color-wine: #722f37;
-  --color-wine-dark: #4a1a20;
-  --color-cream: #f5f0dc;
+  /* Brand colors — Estrella Catering Services */
+  --color-wine: #5a0a12;
+  --color-wine-dark: #3f070d;
+  --color-cream: #fbf3e4;
   --color-warm-white: #fdfaf4;
-  --color-gold: #c9a84c;
+  --color-gold: #e4c478;
   --color-text-dark: #1a1a1a;
   --color-text-muted: #6b6b6b;
   --color-success: #2d6a4f;
@@ -15,7 +15,8 @@
 
   /* Typography */
   --font-heading: "Playfair Display", serif;
-  --font-body: "Inter", sans-serif;
+  --font-body: "Montserrat", sans-serif;
+  --font-brand: "Great Vibes", cursive;
 
   /* ───────────────────────────────────────────────────────────────────
      Redesign tokens (redesign-christmas branch) — the admin Bookings
@@ -46,8 +47,8 @@
   /* Client — booking page palette (maroon/gold matches the existing
      --color-wine/--color-gold today; kept as its own named set per the
      redesign spec in case the two are ever allowed to diverge). */
-  --color-client-maroon: #722f37;
-  --color-client-maroon-deep: #5e2430;
+  --color-client-maroon: #5a0a12;
+  --color-client-maroon-deep: #3f070d;
   --color-client-cream: #f6efdf;
   --color-client-card: #fffdf8;
   --color-client-tile: #f8f1e1;

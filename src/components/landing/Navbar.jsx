@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Menu, X } from 'lucide-react'
-import { SOFT_RESERVE_CTA_LABEL } from '../../lib/constants'
+import { BUSINESS, SOFT_RESERVE_CTA_LABEL } from '../../lib/constants'
 import { useSoftReserve } from '../../hooks/useSoftReserve'
 import Logo from '../ui/Logo'
 
@@ -41,8 +41,8 @@ export default function Navbar() {
       <nav className="max-w-7xl mx-auto flex items-center justify-between px-4 sm:px-6 lg:px-8 h-16 md:h-20">
         <a href="#home" className="flex items-center gap-2 sm:gap-3">
           <Logo className="h-9 w-9 sm:h-11 sm:w-11" />
-          <span className="font-heading font-bold text-lg sm:text-xl text-white tracking-wide">
-            Savor and Style
+          <span className="font-brand text-2xl sm:text-3xl text-white tracking-wide">
+            {BUSINESS.name}
           </span>
         </a>
 

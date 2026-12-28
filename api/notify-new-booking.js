@@ -1,6 +1,7 @@
 import { getSupabaseAdmin } from './_lib/supabaseAdmin.js'
 import { sendMessage } from './_lib/telegram.js'
 import { formatDate } from './_lib/format.js'
+import { MENU_PACKAGE_DISPLAY_LABELS } from '../src/lib/constants.js'
 
 // Called from src/pages/BookingRequest.jsx right after a public /book
 // submission succeeds (fire-and-forget, same "booking is already saved
@@ -43,7 +44,7 @@ export default async function handler(req, res) {
       `📅 ${formatDate(booking.event_date)}\n` +
       `📍 ${booking.venue ?? 'TBD'}\n` +
       `👥 ${booking.pax ?? '—'} pax` +
-      (booking.menu_package ? `\n🍽️ ${booking.menu_package}` : '') +
+      (booking.menu_package ? `\n🍽️ ${MENU_PACKAGE_DISPLAY_LABELS[booking.menu_package] ?? booking.menu_package}` : '') +
       `\n📞 ${booking.clients?.phone ?? '—'}\n\n` +
       `Ref: ${booking.booking_code}`
 

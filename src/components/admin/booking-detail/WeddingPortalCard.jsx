@@ -3,7 +3,7 @@ import { Copy, Check, KeyRound, UserX, UserCheck, UserPlus, Image as ImageIcon }
 import { supabase } from '../../../lib/supabase'
 import { useToast } from '../../../hooks/useToast'
 import { formatCurrency, formatDateTime } from '../../../lib/utils'
-import { ADDON_REQUEST_STATUS_LABELS } from '../../../lib/constants'
+import { ADDON_REQUEST_STATUS_LABELS, BUSINESS } from '../../../lib/constants'
 import Card from '../../ui/Card'
 import Button from '../../ui/Button'
 import Badge from '../../ui/Badge'
@@ -132,7 +132,7 @@ export default function WeddingPortalCard({ booking }) {
   const copyCredentials = async () => {
     if (!revealedCredentials) return
     const url = `${window.location.origin}/my-event/login`
-    const text = `Hi! Here's your Savor and Style My Event Portal access:\nLink: ${url}\nBooking Code: ${revealedCredentials.loginCode}\nTemporary Password: ${revealedCredentials.tempPassword}\n\nPlease change your password after logging in.`
+    const text = `Hi! Here's your ${BUSINESS.name} My Event Portal access:\nLink: ${url}\nBooking Code: ${revealedCredentials.loginCode}\nTemporary Password: ${revealedCredentials.tempPassword}\n\nPlease change your password after logging in.`
     await navigator.clipboard.writeText(text)
     setCopied(true)
     setTimeout(() => setCopied(false), 2000)
