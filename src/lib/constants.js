@@ -335,6 +335,29 @@ export const STAFF_ROLES = ['captain', 'team_leader', 'cook', 'waiter', 'driver'
 
 export const CHECKLIST_CATEGORIES = ['setup', 'food_prep', 'equipment', 'service', 'cleanup']
 
+// Operations Team Checklist — Settings-managed master item groups (the
+// paper form's Dining/Buffet/Tables/Styling/Team/Tools/Linis at Uwi
+// sections). "Dagdag" (one-off, per-event items) isn't here: it's not
+// Settings-managed, it's just a free group on ops_checklist_entries with
+// no template origin.
+export const OPS_CHECKLIST_GROUPS = ['dining', 'buffet_food', 'tables_chairs', 'styling', 'team', 'tools', 'linis_uwi']
+
+export const OPS_CHECKLIST_GROUP_LABELS = {
+  dining: 'Dining',
+  buffet_food: 'Buffet at Food',
+  tables_chairs: 'Tables at Chairs',
+  styling: 'Styling',
+  team: 'Team',
+  tools: 'Tools',
+  linis_uwi: 'Linis at Uwi',
+}
+
+// The 5 color-coded linen items (Settings-managed via is_color_coded) share
+// one event-level color value (ops_checklists.color), defaulted from the
+// booking's motif. Printed as "Seat cover*" etc. with one legend line below
+// the Styling group: "*Color coded. Kulay: <event color>".
+export const OPS_CHECKLIST_COLOR_NOTE_GROUP = 'styling'
+
 export const DEFAULT_INCLUSIONS = [
   'Tables and Chairs with Cloths',
   'Complete Flatware and Silverwares',

@@ -7,6 +7,7 @@ import Card from '../../components/ui/Card'
 import Button from '../../components/ui/Button'
 import Input from '../../components/ui/Input'
 import Field from '../../components/ui/Field'
+import OpsChecklistItemsSettings from '../../components/admin/OpsChecklistItemsSettings'
 import {
   BUSINESS,
   RESERVATION_FEE,
@@ -80,6 +81,8 @@ export default function Settings() {
           To change pricing and fees, update src/lib/constants.js in the codebase.
         </p>
       </Card>
+
+      <OpsChecklistItemsSettings />
 
       <Card title="Account">
         <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3 text-sm mb-4">

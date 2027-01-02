@@ -11,7 +11,14 @@ import EmptyState from '../../components/ui/EmptyState'
 import Field from '../../components/ui/Field'
 import Input from '../../components/ui/Input'
 import { formatDate, formatTime } from '../../lib/utils'
-import { MENU_CATEGORIES, CHECKLIST_CATEGORIES, CHECKLIST_CATEGORY_LABELS, STAFF_ROLE_LABELS } from '../../lib/constants'
+import {
+  MENU_CATEGORIES,
+  CHECKLIST_CATEGORIES,
+  CHECKLIST_CATEGORY_LABELS,
+  STAFF_ROLE_LABELS,
+  OPS_CHECKLIST_GROUPS,
+  OPS_CHECKLIST_GROUP_LABELS,
+} from '../../lib/constants'
 
 export default function StaffEventDetail() {
   const { id } = useParams()
@@ -20,16 +27,20 @@ export default function StaffEventDetail() {
   const [event, setEvent] = useState(null)
   const [menuItems, setMenuItems] = useState([])
   const [checklist, setChecklist] = useState([])
+  const [opsChecklist, setOpsChecklist] = useState(null)
+  const [opsEntries, setOpsEntries] = useState([])
   const [guests, setGuests] = useState([])
   const [guestQuery, setGuestQuery] = useState('')
   const [loading, setLoading] = useState(true)
 
   const load = async () => {
     setLoading(true)
-    const [eventRes, menuRes, checklistRes, guestsRes] = await Promise.all([
+    const [eventRes, menuRes, checklistRes, opsChecklistRes, opsEntriesRes, guestsRes] = await Promise.all([
       supabase.from('staff_event_bookings').select('*').eq('id', id).single(),
       supabase.from('booking_menu_items').select('*').eq('booking_id', id).eq('status', 'confirmed').order('category'),
       supabase.from('checklists').select('*').eq('booking_id', id).order('category'),
+      supabase.from('ops_checklists').select('*').eq('booking_id', id).maybeSingle(),
+      supabase.from('ops_checklist_entries').select('*').eq('booking_id', id).order('group_key').order('sort_order'),
       supabase.from('portal_guests').select('id, full_name, rsvp_status, checked_in_at').eq('booking_id', id).order('full_name'),
     ])
 
@@ -40,6 +51,8 @@ export default function StaffEventDetail() {
     }
     if (!menuRes.error) setMenuItems(menuRes.data ?? [])
     if (!checklistRes.error) setChecklist(checklistRes.data ?? [])
+    if (!opsChecklistRes.error) setOpsChecklist(opsChecklistRes.data ?? null)
+    if (!opsEntriesRes.error) setOpsEntries(opsEntriesRes.data ?? [])
     if (!guestsRes.error) setGuests(guestsRes.data ?? [])
     setLoading(false)
   }
@@ -74,6 +87,26 @@ export default function StaffEventDetail() {
     }
   }
 
+  const handleToggleOps = async (entry, field) => {
+    const nextValue = !entry[field]
+    const atField = field === 'alis' ? 'alis_at' : 'balik_at'
+    const nextAt = nextValue ? new Date().toISOString() : null
+
+    setOpsEntries((prev) =>
+      prev.map((e) => (e.id === entry.id ? { ...e, [field]: nextValue, [atField]: nextAt } : e))
+    )
+
+    const { error } = await supabase
+      .from('ops_checklist_entries')
+      .update({ [field]: nextValue, [atField]: nextAt })
+      .eq('id', entry.id)
+
+    if (error) {
+      showToast(error.message, 'error')
+      load()
+    }
+  }
+
   if (loading) {
     return (
       <div className="flex items-center justify-center py-24">
@@ -95,6 +128,14 @@ export default function StaffEventDetail() {
     category,
     items: checklist.filter((item) => item.category === category),
   })).filter((group) => group.items.length > 0)
+
+  const groupedOpsEntries = [...OPS_CHECKLIST_GROUPS, 'dagdag']
+    .map((group) => ({
+      group,
+      label: group === 'dagdag' ? 'Dagdag' : OPS_CHECKLIST_GROUP_LABELS[group],
+      entries: opsEntries.filter((e) => e.group_key === group),
+    }))
+    .filter((g) => g.entries.length > 0)
 
   const role = event.role_for_event || (profile?.role ? STAFF_ROLE_LABELS[profile.role] : null)
 
@@ -179,6 +220,66 @@ export default function StaffEventDetail() {
           </div>
         )}
       </Card>
+
+      {opsChecklist && (
+        <Card title="Ops Checklist">
+          <dl className="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-2 text-sm mb-4 pb-4 border-b border-gold/10">
+            <Field label="Call time" value={opsChecklist.call_time ? formatTime(opsChecklist.call_time) : '—'} />
+            <Field label="Loading" value={opsChecklist.loading_time ? formatTime(opsChecklist.loading_time) : '—'} />
+            <Field label="Alis ng food" value={opsChecklist.food_out_time ? formatTime(opsChecklist.food_out_time) : '—'} />
+            <Field label="Alis ng team" value={opsChecklist.team_out_time ? formatTime(opsChecklist.team_out_time) : '—'} />
+            <Field label="Dating sa venue" value={opsChecklist.arrival_time ? formatTime(opsChecklist.arrival_time) : '—'} />
+            <Field label="ALL SET" value={opsChecklist.all_set_time ? formatTime(opsChecklist.all_set_time) : '—'} />
+            <Field label="Pack up" value={opsChecklist.pack_up_time ? formatTime(opsChecklist.pack_up_time) : '—'} />
+            <Field label="Landmark" value={opsChecklist.landmark || '—'} />
+            <Field label="Kulay (Color)" value={opsChecklist.color || '—'} />
+          </dl>
+
+          {groupedOpsEntries.length === 0 ? (
+            <EmptyState icon={ListChecks} title="No ops checklist items" description="Items will appear here once the office sets up this event's checklist." />
+          ) : (
+            <div className="space-y-4">
+              {groupedOpsEntries.map(({ group, label, entries }) => (
+                <div key={group}>
+                  <div className="flex justify-between items-center mb-1">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-text-muted">{label}</p>
+                    <div className="flex gap-6 text-xs font-semibold text-text-muted uppercase tracking-wide pr-1">
+                      <span>Alis</span>
+                      <span>Balik</span>
+                    </div>
+                  </div>
+                  <ul className="divide-y divide-gold/10">
+                    {entries.map((entry) => (
+                      <li key={entry.id} className="flex items-center justify-between gap-2 py-1.5">
+                        <span className={`text-sm text-text-dark min-w-0 truncate ${entry.is_highlighted ? 'font-bold' : ''}`}>
+                          {entry.label}
+                          {entry.is_color_coded ? '*' : ''}
+                        </span>
+                        <span className="flex items-center gap-4 shrink-0">
+                          <input
+                            type="checkbox"
+                            className="rounded border-gold/40 text-wine focus:ring-2 focus:ring-wine/30"
+                            checked={entry.alis}
+                            onChange={() => handleToggleOps(entry, 'alis')}
+                            aria-label={`${entry.label} Alis`}
+                          />
+                          <input
+                            type="checkbox"
+                            className="rounded border-gold/40 text-wine focus:ring-2 focus:ring-wine/30"
+                            checked={entry.balik}
+                            onChange={() => handleToggleOps(entry, 'balik')}
+                            aria-label={`${entry.label} Balik`}
+                          />
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
+          )}
+        </Card>
+      )}
 
       {event.event_type === 'Wedding' && guests.length > 0 && (
         <Card title="Guest Check-In">
