@@ -24,12 +24,14 @@ import WeddingPortalCard from './WeddingPortalCard'
 import EventCheckinQRCard from './EventCheckinQRCard'
 import StaffAssignmentsSection from './StaffAssignmentsSection'
 import ChecklistSection from './ChecklistSection'
+import OpsChecklistSection from './OpsChecklistSection'
 
 const TABS = [
   { key: 'details', label: 'Details' },
   { key: 'menu', label: 'Menu' },
   { key: 'payments', label: 'Payments' },
   { key: 'team', label: 'Team' },
+  { key: 'ops', label: 'Ops Checklist' },
 ]
 
 const EDIT_FORM_ID = 'booking-edit-form'
@@ -412,7 +414,11 @@ const BookingDetailContent = forwardRef(function BookingDetailContent(
     </>
   )
 
-  const tabContent = { details: detailsTab, menu: menuTab, payments: paymentsTab, team: teamTab }[activeTab]
+  const opsTab = <OpsChecklistSection booking={booking} />
+
+  const tabContent = { details: detailsTab, menu: menuTab, payments: paymentsTab, team: teamTab, ops: opsTab }[
+    activeTab
+  ]
 
   const deleteModal = (
     <Modal
